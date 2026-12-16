@@ -88,7 +88,14 @@ export async function currentUser(request) {
 export function sameOrigin(request) {
   const origin = request.headers.get("origin");
   if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
-  return origin === request.nextUrl.origin;
+  // Detrás de Cloudflare/Traefik el servidor ve http:// aunque el navegador use https://,
+  // así que se compara solo el host (dominio y puerto) con el que pidió el navegador.
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 export const json = (data, init) => NextResponse.json(data, init);
@@ -108,6 +115,7 @@ export function rateLimited(key, max, windowMs) {
 }
 
 export const clientIp = (request) =>
+  request.headers.get("cf-connecting-ip") ||
   request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
   request.headers.get("x-real-ip") ||
   "local";
