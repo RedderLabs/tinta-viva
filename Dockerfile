@@ -16,7 +16,7 @@ RUN pnpm build
 
 FROM base AS run
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=build /app /app
+COPY --from=build --chown=node:node /app /app
 USER node
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@tinta-viva/web", "start"]
