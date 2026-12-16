@@ -1,0 +1,38 @@
+import { DM_Sans, Familjen_Grotesk } from "next/font/google";
+import "@tinta-viva/tokens/tokens.css";
+import "./globals.css";
+
+const body = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+  display: "swap",
+});
+const head = Familjen_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-head",
+  display: "swap",
+});
+
+export const metadata = {
+  title: "Tinta Viva — Calendario de bolsillo",
+  description:
+    "Un calendario de bolsillo con tinta hidrocrómica simulada: una gota de agua descubre la ilustración del mes.",
+  icons: { icon: "/favicon.svg" },
+  openGraph: {
+    title: "Tinta Viva — Calendario de bolsillo",
+    description: "Una gota cambia la imagen. Pruébalo en el navegador.",
+    type: "website",
+  },
+};
+
+export const viewport = { themeColor: "#f5f2e9" };
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="es" className={`${body.variable} ${head.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
+}

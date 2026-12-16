@@ -1,0 +1,46 @@
+import "server-only";
+import { neon } from "@neondatabase/serverless";
+
+// Neon (PostgreSQL) es la copia de respaldo con la que se sincronizan los SQLite de cada dispositivo.
+if (!process.env.DATABASE_URL) {
+  throw new Error("Falta DATABASE_URL (cadena de conexión de Neon). Copia .env.example a .env.local.");
+}
+
+export const sql = (globalThis.__tintaVivaSql ??= neon(process.env.DATABASE_URL));
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS tv_users (
+     id         uuid PRIMARY KEY,
+     sync_code  text NOT NULL UNIQUE,
+     created_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS tv_sessions (
+     token_hash text PRIMARY KEY,
+     user_id    uuid NOT NULL REFERENCES tv_users(id) ON DELETE CASCADE,
+     created_at timestamptz NOT NULL DEFAULT now(),
+     last_seen  timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS tv_sessions_user ON tv_sessions(user_id)`,
+  // Marcas de tiempo en ms (las pone el dispositivo): gana el cambio más reciente.
+  // image NULL con image_updated_at > 0 = imagen borrada.
+  `CREATE TABLE IF NOT EXISTS tv_months (
+     user_id            uuid NOT NULL REFERENCES tv_users(id) ON DELETE CASCADE,
+     month              smallint NOT NULL CHECK (month BETWEEN 1 AND 12),
+     image              bytea,
+     image_type         text,
+     image_updated_at   bigint NOT NULL DEFAULT 0,
+     message            text,
+     message_updated_at bigint NOT NULL DEFAULT 0,
+     PRIMARY KEY (user_id, month)
+   )`,
+];
+
+/** Crea las tablas si no existen (una vez por proceso). */
+export function ready() {
+  return (globalThis.__tintaVivaSchema ??= (async () => {
+    for (const statement of SCHEMA) await sql.query(statement);
+  })().catch((e) => {
+    globalThis.__tintaVivaSchema = null;
+    throw e;
+  }));
+}

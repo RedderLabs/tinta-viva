@@ -1,0 +1,16 @@
+{
+  "name": "tinta-viva",
+  "private": true,
+  "type": "module",
+  "description": "Tinta Viva — calendario de bolsillo hidrocrómico (landing + calendario en Next.js)",
+  "scripts": {
+    "dev": "pnpm --filter @tinta-viva/web dev",
+    "build": "pnpm --filter @tinta-viva/web build",
+    "start": "pnpm --filter @tinta-viva/web start",
+    "format": "prettier --write \"apps/web/{app,components}/**/*.{js,jsx,css}\" \"packages/**/*.{css,js}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

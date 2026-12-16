@@ -1,0 +1,15 @@
+/* Tinta Viva — tokens de marca compartidos.
+   --font-head / --font-body los define la app (p. ej. next/font); si no, se usa el nombre de la fuente. */
+:root {
+  --paper: #f5f2e9;
+  --ink: #161a35;
+  --blue: #2639c5;
+  --blue-deep: #18288f;
+  --ice: #e1e7ff;
+  --coral: #fa775b;
+  --muted: #515366;
+  --line: #cfcbc1;
+  --focus: #bf4b09;
+  --head: var(--font-head, "Familjen Grotesk"), sans-serif;
+  --body: var(--font-body, "DM Sans"), sans-serif;
+}

@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+.git
+.env*
+**/.env*
+!**/.env.example
+.coolify.env
+apps/web/public/calendario/vendor
+dist
+*.log

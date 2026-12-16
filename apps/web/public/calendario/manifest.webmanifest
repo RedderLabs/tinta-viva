@@ -1,0 +1,42 @@
+{
+  "id": "/calendario",
+  "name": "Tinta Viva",
+  "short_name": "Tinta Viva",
+  "description": "Calendario de bolsillo con tinta hidrocrómica simulada.",
+  "lang": "es",
+  "start_url": "/calendario",
+  "scope": "/calendario",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f2e9",
+  "theme_color": "#f5f2e9",
+  "icons": [
+    {
+      "src": "/calendario/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/calendario/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ajustes",
+      "short_name": "Ajustes",
+      "description": "Imagen y mensaje de cada mes",
+      "url": "/calendario/ajustes",
+      "icons": [
+        {
+          "src": "/calendario/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
