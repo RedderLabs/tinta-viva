@@ -29,12 +29,38 @@
 <div class="controls"><button type="button" class="ctl primary" id="water">Echar agua</button><button type="button" class="ctl" id="dry">Secar ya</button><label for="speed">Secado <select id="speed"><option value="fast">Rápido</option><option value="normal" selected>Normal</option><option value="slow">Lento</option></select></label></div><span class="sr" id="reveal" role="status"></span>
 </div></div>
 </div></header>
-<dialog class="fiesta" id="fiesta" aria-labelledby="fiesta-title">
+<dialog class="fiesta agenda" id="dia" aria-labelledby="dia-title">
 <form method="dialog" class="fiesta-close"><button type="submit" aria-label="Cerrar">×</button></form>
-<p class="fiesta-kicker" id="fiesta-weekday"></p>
-<h2 id="fiesta-title"></h2>
+<p class="fiesta-kicker" id="dia-weekday"></p>
+<h2 id="dia-title"></h2>
+<div id="dia-holidays" hidden>
 <ul class="fiesta-list" id="fiesta-list"></ul>
 <p class="fiesta-note">Fechas de referencia. Cada año las comunidades pueden trasladar o cambiar algún festivo, y los festivos locales no aparecen.</p>
+</div>
+<section class="agenda-notes" aria-labelledby="agenda-heading">
+<h3 id="agenda-heading">Agenda</h3>
+<ol class="agenda-list" id="dia-entries"></ol>
+<p class="agenda-empty" id="dia-empty">Aún no hay notas para este día.</p>
+</section>
+<form class="agenda-form" id="entry-form" novalidate>
+<p class="agenda-form-title" id="entry-form-title">Nueva nota</p>
+<div class="agenda-time">
+<label for="entry-time">Hora</label>
+<input type="time" id="entry-time" step="300">
+<button type="button" class="agenda-clear" id="entry-allday">Todo el día</button>
+</div>
+<fieldset class="agenda-cats" id="entry-cats">
+<legend>Categoría</legend>
+</fieldset>
+<label class="sr" for="entry-text">Nota</label>
+<textarea id="entry-text" rows="3" maxlength="500" placeholder="¿Qué tienes este día?" required></textarea>
+<div class="agenda-actions">
+<span class="agenda-count" id="entry-count" aria-live="polite"></span>
+<button type="button" class="ctl" id="entry-cancel" hidden>Cancelar</button>
+<button type="submit" class="ctl primary" id="entry-save">Añadir nota</button>
+</div>
+<p class="agenda-error" id="entry-error" role="alert"></p>
+</form>
 </dialog>
 </body>
 </html>

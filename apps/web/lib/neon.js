@@ -3,7 +3,9 @@ import { neon } from "@neondatabase/serverless";
 
 // Neon (PostgreSQL) es la copia de respaldo con la que se sincronizan los SQLite de cada dispositivo.
 if (!process.env.DATABASE_URL) {
-  throw new Error("Falta DATABASE_URL (cadena de conexión de Neon). Copia .env.example a .env.local.");
+  throw new Error(
+    "Falta DATABASE_URL (cadena de conexión de Neon). Copia .env.example a .env.local.",
+  );
 }
 
 export const sql = (globalThis.__tintaVivaSql ??= neon(process.env.DATABASE_URL));
@@ -33,6 +35,20 @@ const SCHEMA = [
      message_updated_at bigint NOT NULL DEFAULT 0,
      PRIMARY KEY (user_id, month)
    )`,
+  // Agenda (dietario): notas por día. El id lo genera el dispositivo (UUID).
+  // deleted = true y text NULL = nota borrada (se guarda para que el borrado llegue a los demás dispositivos).
+  `CREATE TABLE IF NOT EXISTS tv_entries (
+     user_id    uuid NOT NULL REFERENCES tv_users(id) ON DELETE CASCADE,
+     id         uuid NOT NULL,
+     day        date NOT NULL,
+     time       text,
+     text       text,
+     deleted    boolean NOT NULL DEFAULT false,
+     updated_at bigint NOT NULL,
+     PRIMARY KEY (user_id, id)
+   )`,
+  // Categoría (color) de la nota: personal, trabajo, familia, salud, ocio o importante.
+  `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS category text`,
 ];
 
 /** Crea las tablas si no existen (una vez por proceso). */

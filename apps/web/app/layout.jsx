@@ -27,7 +27,8 @@ export const metadata = {
   },
 };
 
-export const viewport = { themeColor: "#f5f2e9" };
+// viewportFit "cover": la barra inferior del móvil respeta la zona segura (env(safe-area-inset-bottom)).
+export const viewport = { themeColor: "#f5f2e9", viewportFit: "cover" };
 
 export default function RootLayout({ children }) {
   return (

@@ -1,17 +1,17 @@
 // Tinta Viva — datos compartidos del calendario y de la página de ajustes.
 export const months = [
-    "Enero",
-    "Febrero",
-    "Marzo",
-    "Abril",
-    "Mayo",
-    "Junio",
-    "Julio",
-    "Agosto",
-    "Septiembre",
-    "Octubre",
-    "Noviembre",
-    "Diciembre",
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
 ];
 export const sample = [
   "El frío también guarda luz.",
@@ -45,6 +45,19 @@ export function illustration(m) {
 // Todo cambio se guarda primero aquí (pendiente) y luego se sincroniza.
 // ---------------------------------------------------------------------------
 export const MAX_MESSAGE = 50;
+export const MAX_ENTRY = 500; // caracteres por nota de la agenda (igual que en /api/entries)
+
+/** Categorías de las notas de la agenda (los id deben coincidir con /api/entries). */
+export const CATEGORIES = [
+  { id: "personal", name: "Personal", color: "#2637bd" },
+  { id: "trabajo", name: "Trabajo", color: "#0f7b6c" },
+  { id: "familia", name: "Familia", color: "#c27c0e" },
+  { id: "salud", name: "Salud", color: "#c2255c" },
+  { id: "ocio", name: "Ocio", color: "#7048e8" },
+  { id: "importante", name: "Importante", color: "#b42318" },
+];
+/** Categoría por id; las notas sin categoría (o de una que ya no existe) son «Personal». */
+export const categoryOf = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
 export const monthName = (m) => months[m].toLowerCase();
 
 class HttpError extends Error {
@@ -127,11 +140,19 @@ async function migrateLegacy(local, rows) {
   for (let m = 1; m <= 12; m++) {
     try {
       const msg = localStorage.getItem(`${prefix}mensaje:${m}`);
-      if (msg !== null && !has(m, "message")) await local("setMessage", m, msg.slice(0, MAX_MESSAGE), now, 1);
+      if (msg !== null && !has(m, "message"))
+        await local("setMessage", m, msg.slice(0, MAX_MESSAGE), now, 1);
       const dataUrl = localStorage.getItem(`${prefix}foto:${m}`);
       if (dataUrl && !has(m, "image")) {
         const blob = await (await fetch(dataUrl)).blob();
-        await local("setImage", m, new Uint8Array(await blob.arrayBuffer()), blob.type || "image/jpeg", now, 1);
+        await local(
+          "setImage",
+          m,
+          new Uint8Array(await blob.arrayBuffer()),
+          blob.type || "image/jpeg",
+          now,
+          1,
+        );
       }
       localStorage.removeItem(`${prefix}mensaje:${m}`);
       localStorage.removeItem(`${prefix}foto:${m}`);
@@ -153,7 +174,15 @@ async function migrateLegacy(local, rows) {
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
-      if (blob) await local("setImage", m, new Uint8Array(await blob.arrayBuffer()), blob.type || "image/jpeg", now, 1);
+      if (blob)
+        await local(
+          "setImage",
+          m,
+          new Uint8Array(await blob.arrayBuffer()),
+          blob.type || "image/jpeg",
+          now,
+          1,
+        );
     }
     old.close();
     indexedDB.deleteDatabase("tinta-viva-calendario");
@@ -169,8 +198,10 @@ export function createStore() {
     online: navigator.onLine,
     persistent: true,
     pending: 0, // meses con cambios sin subir
+    pendingEntries: false, // notas de la agenda sin subir
     syncing: false,
     months: Array.from({ length: 12 }, empty),
+    entries: new Map(), // "YYYY-MM-DD" → [{ id, day, time, text, updatedAt }]
   };
   const urls = new Map(); // mes → { url, stamp }
   const listeners = new Set();
@@ -188,16 +219,33 @@ export function createStore() {
         messageUpdatedAt: r.message_updated_at,
       };
     state.pending = rows.filter((r) => r.image_dirty || r.message_dirty).length;
+    state.entries = new Map();
+    for (const e of await local("entries")) {
+      const list = state.entries.get(e.day) ?? [];
+      list.push({
+        id: e.id,
+        day: e.day,
+        time: e.time,
+        text: e.text,
+        category: categoryOf(e.category).id,
+        updatedAt: e.updated_at,
+      });
+      state.entries.set(e.day, list);
+    }
+    state.pendingEntries = await local("hasDirtyEntries");
     for (let m = 0; m < 12; m++) {
       const x = state.months[m];
       const cur = urls.get(m);
       if (!x.hasImage) {
-        if (cur) URL.revokeObjectURL(cur.url), urls.delete(m);
+        if (cur) (URL.revokeObjectURL(cur.url), urls.delete(m));
       } else if (cur?.stamp !== x.imageUpdatedAt) {
         const img = await local("image", m + 1);
         if (!img) continue;
         if (cur) URL.revokeObjectURL(cur.url);
-        urls.set(m, { url: URL.createObjectURL(new Blob([img.bytes], { type: img.type })), stamp: x.imageUpdatedAt });
+        urls.set(m, {
+          url: URL.createObjectURL(new Blob([img.bytes], { type: img.type })),
+          stamp: x.imageUpdatedAt,
+        });
       }
     }
     state.loaded = true;
@@ -250,7 +298,12 @@ export function createStore() {
       try {
         let me = await session();
         const saved = await local("getMeta", "code");
-        if (saved && saved !== me.code && !(await local("rows")).some((r) => r.image_dirty || r.message_dirty)) {
+        if (
+          saved &&
+          saved !== me.code &&
+          !(await local("rows")).some((r) => r.image_dirty || r.message_dirty) &&
+          !(await local("hasDirtyEntries"))
+        ) {
           await local("reset"); // los datos locales eran de otro código
         }
         state.code = me.code;
@@ -262,7 +315,13 @@ export function createStore() {
             const stamp = { "X-Updated-At": String(r.image_updated_at) };
             const img = r.has_image ? await local("image", r.month) : null;
             const done = img
-              ? await api("PUT", `/months/${r.month}/image`, new Blob([img.bytes], { type: img.type }), img.type, stamp)
+              ? await api(
+                  "PUT",
+                  `/months/${r.month}/image`,
+                  new Blob([img.bytes], { type: img.type }),
+                  img.type,
+                  stamp,
+                )
               : await api("DELETE", `/months/${r.month}/image`, undefined, undefined, stamp);
             if (done) await local("markClean", r.month, "image", r.image_updated_at);
           }
@@ -283,17 +342,27 @@ export function createStore() {
           if (x.imageUpdatedAt > (l?.image_updated_at ?? 0) && !l?.image_dirty) {
             if (!x.hasImage) await local("setImage", x.month, null, null, x.imageUpdatedAt, 0);
             else {
-              const res = await fetch(`/api/months/${x.month}/image`, { credentials: "same-origin" });
+              const res = await fetch(`/api/months/${x.month}/image`, {
+                credentials: "same-origin",
+              });
               if (res.ok) {
                 const bytes = new Uint8Array(await res.arrayBuffer());
                 const type = res.headers.get("content-type") || "image/jpeg";
-                await local("setImage", x.month, bytes, type, Number(res.headers.get("x-updated-at")) || x.imageUpdatedAt, 0);
+                await local(
+                  "setImage",
+                  x.month,
+                  bytes,
+                  type,
+                  Number(res.headers.get("x-updated-at")) || x.imageUpdatedAt,
+                  0,
+                );
               }
             }
           }
           if (x.messageUpdatedAt > (l?.message_updated_at ?? 0) && !l?.message_dirty)
             await local("setMessage", x.month, x.message, x.messageUpdatedAt, 0);
         }
+        await syncEntries();
         state.online = true;
       } catch {
         state.online = false; // se reintentará al volver la conexión
@@ -302,6 +371,40 @@ export function createStore() {
       }
       await refresh();
     }
+  }
+
+  /** Agenda: sube las notas cambiadas (de 100 en 100) y baja las más recientes de Neon. */
+  async function syncEntries() {
+    for (let round = 0; round < 50; round++) {
+      const dirty = await local("dirtyEntries");
+      if (!dirty.length) break;
+      const done = await api("POST", "/entries", {
+        entries: dirty.map((e) => ({
+          id: e.id,
+          day: e.day,
+          time: e.time,
+          text: e.text,
+          category: e.category,
+          deleted: !!e.deleted,
+          updatedAt: e.updated_at,
+        })),
+      });
+      if (!done) return;
+      for (const e of dirty) await local("markEntryClean", e.id, e.updated_at);
+    }
+    const remote = await api("GET", "/entries");
+    if (!remote) return;
+    const known = new Map((await local("entryStamps")).map((e) => [e.id, e]));
+    for (const e of remote.entries) {
+      const l = known.get(e.id);
+      if (e.updatedAt > (l?.updated_at ?? 0) && !l?.dirty) await local("putEntry", e, 0);
+    }
+  }
+
+  async function saveEntry(entry) {
+    await local("putEntry", { ...entry, updatedAt: Date.now() }, 1);
+    await refresh();
+    sync();
   }
 
   async function load() {
@@ -314,7 +417,10 @@ export function createStore() {
   }
 
   addEventListener("online", () => sync());
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && state.loaded && sync());
+  document.addEventListener(
+    "visibilitychange",
+    () => document.visibilityState === "visible" && state.loaded && sync(),
+  );
 
   async function setImage(m, file) {
     const bytes = await prepareImage(file);
@@ -359,6 +465,28 @@ export function createStore() {
     removeImage,
     setMessage,
     link,
+    /** Notas de un día ("YYYY-MM-DD"), ordenadas: primero las de todo el día y luego por hora. */
+    entriesFor: (day) =>
+      [...(state.entries.get(day) ?? [])].sort(
+        (a, b) => (a.time ?? "").localeCompare(b.time ?? "") || a.updatedAt - b.updatedAt,
+      ),
+    addEntry: (day, time, text, category) =>
+      saveEntry({
+        id: crypto.randomUUID(),
+        day,
+        time: time || null,
+        text: text.trim().slice(0, MAX_ENTRY),
+        category: categoryOf(category).id,
+      }),
+    updateEntry: (id, day, time, text, category) =>
+      saveEntry({
+        id,
+        day,
+        time: time || null,
+        text: text.trim().slice(0, MAX_ENTRY),
+        category: categoryOf(category).id,
+      }),
+    removeEntry: (id, day) => saveEntry({ id, day, time: null, text: null, deleted: true }),
   };
 }
 
@@ -371,14 +499,20 @@ export function syncText(state) {
   if (!state.online)
     return state.pending
       ? `Sin conexión · ${state.pending === 1 ? "1 mes pendiente" : `${state.pending} meses pendientes`} de sincronizar.`
-      : "Sin conexión · usando lo guardado en este dispositivo.";
-  return state.pending ? "Cambios pendientes de sincronizar…" : "Sincronizado con tu código.";
+      : state.pendingEntries
+        ? "Sin conexión · tus notas se sincronizarán al volver la red."
+        : "Sin conexión · usando lo guardado en este dispositivo.";
+  return state.pending || state.pendingEntries
+    ? "Cambios pendientes de sincronizar…"
+    : "Sincronizado con tu código.";
 }
 
 /** Service worker del calendario (uso sin conexión e instalación como app). */
 export function registerServiceWorker() {
   if ("serviceWorker" in navigator)
     addEventListener("load", () =>
-      navigator.serviceWorker.register("/calendario-sw.js", { scope: "/calendario" }).catch(() => {}),
+      navigator.serviceWorker
+        .register("/calendario-sw.js", { scope: "/calendario" })
+        .catch(() => {}),
     );
 }

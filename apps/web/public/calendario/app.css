@@ -768,11 +768,14 @@ html:has(.page-settings){scroll-padding-top:calc(var(--head-h) + 16px)}
 /* ---- Días festivos pulsables y modal de la fiesta ---- */
 button.day{appearance:none;border:0;font:inherit;font-weight:650;color:inherit;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
 button.day.holiday{color:#25140e}
-button.day:hover{transform:scale(1.08);box-shadow:0 0 0 3px #ff6b4a40}
+button.day{position:relative;background:transparent;transition:transform .15s ease,background-color .15s ease}
+button.day:not(.holiday):hover{background:#e6e8ff}
+button.day:hover{transform:scale(1.08)}
 button.day:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .holiday.regional{background:transparent;box-shadow:inset 0 0 0 2px var(--coral);color:#b3361b}
 button.day.holiday.regional{color:#b3361b}
-.holiday.regional:hover{box-shadow:inset 0 0 0 2px var(--coral),0 0 0 3px #ff6b4a40}
+.holiday.regional:hover{background:#fff1ec}
+button.day.holiday:not(.regional){background:var(--coral)}
 .fiesta{border:0;border-radius:18px;padding:26px 26px 20px;width:min(440px,calc(100vw - 32px));max-height:calc(100svh - 48px);background:var(--paper,#f8f7f2);color:#1c2033;box-shadow:0 24px 60px #0b114a66}
 .fiesta::backdrop{background:#0b114a8c;backdrop-filter:blur(3px)}
 .fiesta[open]{animation:fiesta-in .18s ease-out}
@@ -788,8 +791,48 @@ button.day.holiday.regional{color:#b3361b}
 .fiesta-list .scope{font-size:.86rem;color:#47516c}
 
 .fiesta-list .scope.national{color:#1f2fae;font-weight:600}
-.fiesta-note{margin:14px 0 0;font-size:.74rem;line-height:1.4;color:#646a7e}
+.fiesta-note{margin:14px 0 0;font-size:.8rem;line-height:1.4;color:#5b6177}
 @media(prefers-reduced-motion:reduce){.fiesta[open]{animation:none}button.day{transition:none}}
+
+/* ---- Agenda: punto en los días con notas y modal del día ---- */
+.day-dots{position:absolute;left:0;right:0;bottom:4%;display:flex;justify-content:center;gap:.14em;pointer-events:none}
+.day-dots i{width:.36em;height:.36em;border-radius:50%;background:var(--cat);box-shadow:0 0 0 1.5px #fcfaf4}
+.holiday:not(.regional) .day-dots i{box-shadow:0 0 0 1.5px #fff}
+.agenda{width:min(480px,calc(100vw - 24px));overflow-y:auto;overscroll-behavior:contain}
+.agenda #dia-holidays{margin-bottom:20px}
+.agenda-notes h3{font:600 1.05rem/1.2 var(--head);margin:0 0 10px;color:#1c2033}
+.agenda-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.agenda-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;padding:11px 12px 9px 14px;border-radius:12px;background:#fff;border:1px solid #e3e2dc}
+.agenda-item.editing{background:#eef0ff;border-color:#b9c0f5}
+.agenda-when{font-weight:700;font-variant-numeric:tabular-nums;font-size:.92rem;color:#1f2fae;padding-top:1px;min-width:3.2em}
+.agenda-when.allday{font-size:.8rem;color:#47516c;padding-top:3px}
+.agenda-text{margin:0;font-size:.98rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.agenda-tools{grid-column:2;display:flex;gap:2px;margin-left:-8px}
+.agenda-tools button{appearance:none;border:0;background:transparent;font:inherit;font-size:.86rem;font-weight:600;color:#2637a8;min-height:36px;padding:0 8px;border-radius:8px;cursor:pointer}
+.agenda-tools button:hover{background:#e6e8ff}
+.agenda-tools button.danger{color:#a3311a}
+.agenda-tools button.danger:hover{background:#ffe9e3}
+.agenda-tools button[data-confirm]{background:#a3311a;color:#fff}
+.agenda-empty{margin:0;padding:12px 14px;border-radius:12px;border:1.5px dashed #cfd2de;color:#5b6177;font-size:.92rem}
+.agenda-form{margin-top:18px;padding-top:16px;border-top:1px solid #dad9d2;display:grid;gap:10px}
+.agenda-form-title{margin:0;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#47516c}
+.agenda-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.agenda-time label{font-weight:650;font-size:.92rem}
+.agenda input[type="time"],.agenda textarea{font:inherit;font-size:1rem;color:#1c2033;background:#fff;border:1px solid #c9ccd6;border-radius:10px;padding:9px 11px}
+.agenda input[type="time"]{min-height:44px;color-scheme:light}
+.agenda textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:84px;line-height:1.45}
+.agenda input:focus-visible,.agenda textarea:focus-visible{outline:2px solid #2637bd;outline-offset:1px;border-color:#2637bd}
+.agenda-clear{appearance:none;border:1px solid #c9ccd6;background:transparent;font:inherit;font-size:.86rem;font-weight:600;color:#2637a8;min-height:44px;padding:0 12px;border-radius:999px;cursor:pointer}
+.agenda-clear:hover{background:#e6e8ff}
+.agenda-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.agenda-count{margin-right:auto;font-size:.82rem;color:#5b6177}
+.agenda .ctl{color:#1c2033;background:#fff;border-color:#c9ccd6;cursor:pointer;font:inherit;font-weight:650}
+.agenda .ctl.primary{background:#f5df7e;border-color:#dcc25a}
+.agenda-error{margin:0;min-height:0;font-size:.86rem;color:#a3311a;font-weight:600}
+.agenda-error:empty{display:none}
+@media (max-width:490px){.agenda{padding:22px 16px 16px}.agenda h2{font-size:1.45rem}}
+@media (min-width:760px){.agenda{width:min(760px,calc(100vw - 64px));padding:40px 46px 32px;max-height:calc(100svh - 48px);border-radius:22px}.agenda h2{font-size:2.3rem;margin-bottom:22px}.agenda .fiesta-kicker{font-size:.8rem}.agenda-notes h3{font-size:1.2rem;margin-bottom:12px}.agenda-list{gap:10px}.agenda-item{padding:16px 18px 12px 20px;gap:6px 18px}.agenda-when{font-size:1rem}.agenda-text{font-size:1.08rem}.agenda-tools button{font-size:.92rem;min-height:40px}.agenda-empty{font-size:1rem;padding:16px 18px}.agenda-form{gap:14px;margin-top:26px;padding-top:22px}.agenda-form-title{font-size:.84rem}.agenda-time label{font-size:1rem}.agenda input[type="time"],.agenda textarea{font-size:1.08rem}.agenda textarea{min-height:150px}.agenda .ctl{font-size:1.02rem;min-height:48px;padding:10px 20px}}
+@media (min-width:1200px){.agenda{width:min(860px,calc(100vw - 96px))}}
 
 /* ---- Móvil y tablet en vertical (≥320 px): la tarjeta ocupa casi toda la pantalla ----
    Imagen arriba y calendario abajo; la tarjeta llena el alto libre entre la cabecera y los botones. */
@@ -879,3 +922,18 @@ button.day.holiday.regional{color:#b3361b}
 .page-settings .panel{background:#fffdf8;border-color:#e4e0d5;border-top-color:#2639c5}
 /* El fondo crema es fijo: en modo oscuro del sistema se mantienen los colores claros para que se lea bien */
 .page-settings,.page-calendar{--bg:#f5f2e9;--panel:#fffdf8;--text:#161a35;--muted:#515366;--line:#e4e0d5;--blue:#2639c5}
+
+/* ---- Agenda: categorías con color ---- */
+.agenda-cats{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.agenda-cats legend{font-weight:650;font-size:.92rem;margin-bottom:8px;padding:0}
+.agenda-cat{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 10px;border:1px solid #c9ccd6;border-radius:999px;background:#fff;font-size:.92rem;font-weight:600;color:#2a2f45;cursor:pointer;user-select:none}
+.agenda-cat input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.cat-dot{width:14px;height:14px;border-radius:50%;background:var(--cat);flex:none}
+.agenda-cat:hover{border-color:#8b90a6}
+.agenda-cat:has(input:checked){border-color:var(--cat);background:color-mix(in srgb,var(--cat) 12%,#fff);box-shadow:inset 0 0 0 1px var(--cat);color:#1c2033}
+.agenda-cat:has(input:focus-visible){outline:2px solid #2637bd;outline-offset:2px}
+.agenda-chip{display:inline-flex;align-items:center;gap:6px;margin-right:6px;padding:0 10px 0 8px;min-height:28px;align-self:center;border-radius:999px;font-size:.8rem;font-weight:700;color:var(--cat);background:color-mix(in srgb,var(--cat) 11%,#fff)}
+.agenda-chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--cat)}
+.agenda-tools{align-items:center;flex-wrap:wrap}
+.agenda-item .agenda-when{color:var(--cat,#1f2fae)}
+@media (min-width:760px){.agenda-cat{min-height:44px;font-size:.98rem}.agenda-chip{font-size:.86rem}}

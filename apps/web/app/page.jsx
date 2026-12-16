@@ -50,27 +50,62 @@ export default function Home() {
           </div>
           <InkDemo />
         </div>
-
-        <section className="details" id="como">
-          <h2>Cómo funciona la tinta</h2>
-          <ol className="steps">
-            {STEPS.map(([num, title, text]) => (
-              <li key={num}>
-                <span className="stepnum">{num}</span>
-                <div>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
       </main>
 
-      <footer className="frame end">
-        <span>Tinta Viva · Prototipo digital de calendario hidrocrómico · RedderLabs</span>
-        <a href={CALENDARIO}>Abrir el calendario →</a>
+      <footer className="site-footer">
+        <div className="frame">
+          <section className="details" id="como" aria-labelledby="como-title">
+            <h2 id="como-title">Cómo funciona la tinta</h2>
+            <ol className="steps">
+              {STEPS.map(([num, title, text]) => (
+                <li key={num}>
+                  <span className="stepnum">{num}</span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <div className="end">
+            <span className="brand">
+              <DropIcon />
+              Tinta Viva
+            </span>
+            <span>Prototipo digital de calendario hidrocrómico · RedderLabs</span>
+            <a href={CALENDARIO}>
+              Abrir el calendario <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
       </footer>
+
+      {/* Móvil y tablet: sin footer, solo un botón flotante con el icono del calendario. */}
+      <a
+        className="fab"
+        href={CALENDARIO}
+        aria-label="Abrir el calendario"
+        title="Abrir el calendario"
+      >
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect
+            x="3.5"
+            y="5"
+            width="17"
+            height="15.5"
+            rx="2.5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M3.5 10h17M8 3v4M16 3v4"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      </a>
     </>
   );
 }

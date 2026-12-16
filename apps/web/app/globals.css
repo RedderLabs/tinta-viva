@@ -477,3 +477,179 @@ html {
   box-shadow: 0 0 0 100vmax var(--paper);
   clip-path: inset(0 -100vmax);
 }
+
+/* ---- Footer: «Cómo funciona la tinta» + créditos, en una banda de tinta a todo el ancho ---- */
+.site-footer {
+  margin-top: 56px;
+  background: var(--ink);
+  color: #eceaf4;
+}
+.site-footer .details {
+  border-top: 0;
+  padding: 56px 0 40px;
+}
+.site-footer .details h2 {
+  color: var(--paper);
+  margin-bottom: 28px;
+}
+.site-footer .steps {
+  gap: 28px;
+}
+.site-footer .steps li {
+  border-top-color: #ffffff2e;
+  padding-top: 16px;
+}
+.site-footer .stepnum {
+  color: #aab4ff;
+}
+.site-footer .steps h3 {
+  color: var(--paper);
+}
+.site-footer .steps p {
+  color: #c4c6d6;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.site-footer .end {
+  border-top: 1px solid #ffffff2e;
+  padding: 18px 0 26px;
+  font-size: 0.85rem;
+  color: #b9bbcc;
+  justify-content: flex-start;
+  gap: 8px 18px;
+}
+.site-footer .end .brand {
+  color: var(--paper);
+  font-weight: 700;
+}
+.site-footer .end a {
+  margin-left: auto;
+  color: var(--paper);
+  text-decoration: underline;
+  text-decoration-color: #ffffff55;
+}
+.site-footer .end a:hover {
+  text-decoration-color: currentColor;
+}
+.site-footer a:focus-visible {
+  outline: 2px solid #f5df7e;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+@media (max-width: 690px) {
+  .site-footer {
+    margin-top: 32px;
+  }
+  .site-footer .details {
+    padding: 40px 0 28px;
+  }
+  .site-footer .steps {
+    gap: 18px;
+  }
+  .site-footer .end a {
+    margin-left: 0;
+  }
+}
+.site-footer {
+  margin-top: 24px;
+}
+.site-footer .end .brand svg {
+  color: #aab4ff;
+}
+.site-footer .end a {
+  gap: 6px;
+}
+
+/* Escritorio: el footer completo queda fijo abajo y la página se desplaza por encima.
+   sticky (no fixed): al llegar al final ocupa su sitio, así que no tapa nada del contenido. */
+@media (min-width: 1024px) and (min-height: 700px) {
+  .site-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    box-shadow: 0 -10px 30px #161a3524;
+  }
+  .site-footer .details {
+    padding: 26px 0 18px;
+  }
+  .site-footer .details h2 {
+    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+    margin-bottom: 16px;
+  }
+  .site-footer .steps {
+    gap: 24px;
+  }
+  .site-footer .steps li {
+    padding-top: 12px;
+  }
+  .site-footer .end {
+    padding: 10px 0 14px;
+  }
+  .site-footer .end a {
+    min-height: 36px;
+  }
+}
+
+/* ---- Móvil y tablet (< 1024 px): sin footer; solo un botón flotante (FAB) con el icono del calendario ---- */
+.fab {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .site-footer,
+  .top a[href="#como"] {
+    display: none;
+  }
+  main.frame {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  /* Tablet: texto arriba y la demo debajo, a todo el ancho (en dos columnas quedaba pequeña). */
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .demo {
+    max-width: none;
+  }
+  .fab {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    right: calc(20px + env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 60;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 6px 18px #161a3540, 0 2px 4px #161a3530;
+    transition: background 0.18s, transform 0.18s;
+  }
+  .fab:hover {
+    background: var(--blue-deep);
+  }
+  .fab:active {
+    transform: scale(0.95);
+  }
+  .fab:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .fab svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* La página ocupa siempre al menos la altura de la ventana: en pantallas altas (p. ej. 4K) el contenido
+   queda centrado y el footer pegado abajo, sin hueco debajo. */
+body {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+main.frame {
+  flex: 1 0 auto;
+  display: grid;
+  align-content: center;
+}

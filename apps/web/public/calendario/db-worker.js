@@ -14,7 +14,25 @@ const SCHEMA = `
     message_updated_at INTEGER NOT NULL DEFAULT 0,
     message_dirty      INTEGER NOT NULL DEFAULT 0
   );
-  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);`;
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+  CREATE TABLE IF NOT EXISTS entries (
+    id         TEXT PRIMARY KEY,
+    day        TEXT NOT NULL,
+    time       TEXT,
+    text       TEXT,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    dirty      INTEGER NOT NULL DEFAULT 0,
+    category   TEXT
+  );
+  CREATE INDEX IF NOT EXISTS entries_day ON entries(day);`;
+
+/** Crea las tablas y añade las columnas nuevas a bases creadas con versiones anteriores. */
+function migrate() {
+  db.exec(SCHEMA);
+  const cols = db.selectValues("SELECT name FROM pragma_table_info('entries')");
+  if (!cols.includes("category")) db.exec("ALTER TABLE entries ADD COLUMN category TEXT");
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let sqlite3, pool, db;
@@ -43,7 +61,7 @@ const ready = (async () => {
   persistent = !!db;
   // Sin OPFS (o bloqueado por otra ventana): base en memoria, se rellena desde el servidor.
   db ??= new sqlite3.oo1.DB(":memory:");
-  db.exec(SCHEMA);
+  migrate();
 })();
 
 const ops = {
@@ -82,14 +100,50 @@ const ops = {
     ),
   markAllDirty: () =>
     db.exec(
-      "UPDATE months SET image_dirty = (image_updated_at > 0), message_dirty = (message_updated_at > 0)",
+      `UPDATE months SET image_dirty = (image_updated_at > 0), message_dirty = (message_updated_at > 0);
+       UPDATE entries SET dirty = 1;`,
     ),
+  // Agenda: notas por día ("YYYY-MM-DD"). Las borradas se conservan (deleted = 1) hasta subirlas.
+  entries: () =>
+    db.selectObjects(
+      "SELECT id, day, time, text, category, updated_at FROM entries WHERE NOT deleted ORDER BY day, time",
+    ),
+  dirtyEntries: () =>
+    db.selectObjects(
+      "SELECT id, day, time, text, category, deleted, updated_at FROM entries WHERE dirty LIMIT 100",
+    ),
+  hasDirtyEntries: () => !!db.selectValue("SELECT 1 FROM entries WHERE dirty LIMIT 1"),
+  entryStamps: () => db.selectObjects("SELECT id, updated_at, dirty FROM entries"),
+  putEntry: (e, dirty) =>
+    db.exec(
+      `INSERT INTO entries (id, day, time, text, deleted, updated_at, dirty, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET day = excluded.day, time = excluded.time, text = excluded.text,
+         deleted = excluded.deleted, updated_at = excluded.updated_at, dirty = excluded.dirty,
+         category = excluded.category`,
+      {
+        bind: [
+          e.id,
+          e.day,
+          e.time ?? null,
+          e.deleted ? null : e.text,
+          e.deleted ? 1 : 0,
+          e.updatedAt,
+          dirty,
+          e.deleted ? null : (e.category ?? null),
+        ],
+      },
+    ),
+  markEntryClean: (id, stamp) =>
+    db.exec("UPDATE entries SET dirty = 0 WHERE id = ? AND updated_at = ?", { bind: [id, stamp] }),
   getMeta: (key) => db.selectValue("SELECT value FROM meta WHERE key = ?", [key]) ?? null,
   setMeta: (key, value) =>
-    db.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", {
-      bind: [key, value],
-    }),
-  reset: () => db.exec("DELETE FROM months; DELETE FROM meta;"),
+    db.exec(
+      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      {
+        bind: [key, value],
+      },
+    ),
+  reset: () => db.exec("DELETE FROM months; DELETE FROM meta; DELETE FROM entries;"),
   // OPFS solo admite una pestaña a la vez: se suelta al ocultarla y se recupera al volver.
   pause: () => {
     if (!persistent || pool.isPaused()) return;
@@ -105,7 +159,7 @@ const ops = {
     if (!db) {
       persistent = false;
       db = new sqlite3.oo1.DB(":memory:");
-      db.exec(SCHEMA);
+      migrate();
     }
     gate.release?.();
     gate = Promise.resolve();

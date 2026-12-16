@@ -1,0 +1,90 @@
+import { ready, sql } from "@/lib/neon";
+import { currentUser, error, json, parseStamp, sameOrigin } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+const MAX_TEXT = 500;
+const MAX_BATCH = 100;
+const MAX_ENTRIES = 5000; // notas vivas por usuario
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Deben coincidir con CATEGORIES en public/calendario/data.js.
+const CATEGORIES = ["personal", "trabajo", "familia", "salud", "ocio", "importante"];
+
+/** "YYYY-MM-DD" de un día que existe, o null. */
+function parseDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return y >= 1900 && y <= 2200 && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
+    ? m[0]
+    : null;
+}
+
+/** Comprueba y normaliza una nota recibida del dispositivo. */
+function parseEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.id ?? "").toLowerCase();
+  const day = parseDay(raw.day);
+  if (!UUID.test(id) || !day) return null;
+  const deleted = raw.deleted === true;
+  const time = !deleted && raw.time != null && raw.time !== "" ? String(raw.time) : null;
+  if (time !== null && !TIME.test(time)) return null;
+  const text = deleted
+    ? null
+    : typeof raw.text === "string"
+      ? raw.text.trim().slice(0, MAX_TEXT)
+      : "";
+  if (!deleted && !text) return null;
+  const category = !deleted && CATEGORIES.includes(raw.category) ? raw.category : null;
+  return { id, day, time, text, category, deleted, updatedAt: parseStamp(raw.updatedAt) };
+}
+
+const toEntry = (r) => ({
+  id: r.id,
+  day: r.day,
+  time: r.time,
+  text: r.text,
+  category: r.category,
+  deleted: r.deleted,
+  updatedAt: Number(r.updated_at),
+});
+
+/** Todas las notas del usuario (también las borradas, para propagar el borrado). */
+export async function GET(request) {
+  const user = await currentUser(request);
+  if (!user) return error(401, "Sin sesión");
+  await ready();
+  const rows = await sql`
+    SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, deleted, updated_at
+    FROM tv_entries WHERE user_id = ${user.id}`;
+  return json({ entries: rows.map(toEntry) }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Sube cambios: { entries: [{ id, day, time, text, category, deleted, updatedAt }] }. Gana el más reciente. */
+export async function POST(request) {
+  if (!sameOrigin(request)) return error(403, "Origen no permitido");
+  const user = await currentUser(request);
+  if (!user) return error(401, "Sin sesión");
+  const body = await request.json().catch(() => null);
+  const list = body?.entries;
+  if (!Array.isArray(list) || list.length > MAX_BATCH)
+    return error(400, "Lista de notas no válida");
+  const entries = list.map(parseEntry);
+  if (entries.some((e) => !e)) return error(400, "Nota no válida");
+  await ready();
+  const [{ n }] =
+    await sql`SELECT count(*)::int AS n FROM tv_entries WHERE user_id = ${user.id} AND NOT deleted`;
+  if (n + entries.filter((e) => !e.deleted).length > MAX_ENTRIES)
+    return error(413, "Has llegado al máximo de notas. Borra alguna para añadir más.");
+  for (const e of entries)
+    await sql`
+      INSERT INTO tv_entries (user_id, id, day, time, text, category, deleted, updated_at)
+      VALUES (${user.id}, ${e.id}, ${e.day}, ${e.time}, ${e.text}, ${e.category}, ${e.deleted}, ${e.updatedAt})
+      ON CONFLICT (user_id, id) DO UPDATE
+        SET day = excluded.day, time = excluded.time, text = excluded.text, category = excluded.category,
+            deleted = excluded.deleted, updated_at = excluded.updated_at
+        WHERE excluded.updated_at > tv_entries.updated_at`;
+  return json({ saved: entries.map(({ id, updatedAt }) => ({ id, updatedAt })) });
+}

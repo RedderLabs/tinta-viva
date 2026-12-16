@@ -1,6 +1,15 @@
-import { createStore, illustration, months, registerServiceWorker, syncText } from "./data.js";
+import {
+  CATEGORIES,
+  MAX_ENTRY,
+  categoryOf,
+  createStore,
+  illustration,
+  months,
+  registerServiceWorker,
+  syncText,
+} from "./data.js";
 
-"use strict";
+("use strict");
 const $ = (id) => document.getElementById(id),
   zone = $("window"),
   canvas = $("mask"),
@@ -279,13 +288,138 @@ const dayMap = (list) =>
     new Map(),
   );
 const weekdayNames = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-/** Modal con las fiestas de un día y dónde se celebran. */
-function showHoliday(d, list) {
-  const dlg = $("fiesta");
-  $("fiesta-weekday").textContent = weekdayNames[date(yr, mo, d).getDay()];
-  $("fiesta-title").textContent = `${d} de ${months[mo].toLowerCase()} de ${yr}`;
+const pad = (n) => String(n).padStart(2, "0");
+/** "YYYY-MM-DD" de un día del mes que se está viendo. */
+const isoDay = (d) => `${yr}-${pad(mo + 1)}-${pad(d)}`;
+const notesLabel = (n) => (n === 1 ? "1 nota" : `${n} notas`);
+
+// ---------------------------------------------------------------------------
+// Modal del día: festivos (si los hay) + agenda con notas por día u hora.
+// ---------------------------------------------------------------------------
+const dlg = $("dia"),
+  form = $("entry-form"),
+  timeInput = $("entry-time"),
+  textInput = $("entry-text");
+let openDay = null, // { d, iso }
+  editing = null, // id de la nota que se está editando
+  confirming = null, // id de la nota con el borrado pendiente de confirmar
+  confirmTimer = 0;
+
+// Selector de categoría: una muestra de color por categoría (radio).
+$("entry-cats").append(
+  ...CATEGORIES.map((c, i) => {
+    const label = document.createElement("label"),
+      input = document.createElement("input"),
+      swatch = document.createElement("span");
+    input.type = "radio";
+    input.name = "category";
+    input.value = c.id;
+    input.defaultChecked = i === 0;
+    swatch.className = "cat-dot";
+    label.style.setProperty("--cat", c.color);
+    label.className = "agenda-cat";
+    label.append(input, swatch, c.name);
+    return label;
+  }),
+);
+const selectedCategory = () => form.elements.category.value || CATEGORIES[0].id;
+const setCategory = (id) => (form.elements.category.value = categoryOf(id).id);
+
+function resetForm() {
+  editing = null;
+  form.reset();
+  $("entry-form-title").textContent = "Nueva nota";
+  $("entry-save").textContent = "Añadir nota";
+  $("entry-cancel").hidden = true;
+  $("entry-error").textContent = "";
+  updateCount();
+}
+function updateCount() {
+  const left = MAX_ENTRY - textInput.value.length;
+  $("entry-count").textContent = left <= 60 ? `Quedan ${left} caracteres` : "";
+}
+
+function renderEntries() {
+  if (!openDay) return;
+  const list = store.entriesFor(openDay.iso);
+  $("dia-empty").hidden = list.length > 0;
+  $("dia-entries").replaceChildren(
+    ...list.map((entry) => {
+      const li = document.createElement("li"),
+        when = document.createElement("span"),
+        text = document.createElement("p"),
+        tools = document.createElement("div"),
+        edit = document.createElement("button"),
+        del = document.createElement("button");
+      li.className = "agenda-item" + (entry.id === editing ? " editing" : "");
+      li.dataset.id = entry.id;
+      when.className = "agenda-when" + (entry.time ? "" : " allday");
+      when.textContent = entry.time ?? "Todo el día";
+      const cat = categoryOf(entry.category),
+        chip = document.createElement("span");
+      li.style.setProperty("--cat", cat.color);
+      chip.className = "agenda-chip";
+      chip.textContent = cat.name;
+      text.className = "agenda-text";
+      text.textContent = entry.text;
+      tools.className = "agenda-tools";
+      edit.type = del.type = "button";
+      edit.textContent = "Editar";
+      edit.setAttribute("aria-label", `Editar nota: ${entry.text.slice(0, 40)}`);
+      edit.addEventListener("click", () => {
+        editing = entry.id;
+        timeInput.value = entry.time ?? "";
+        textInput.value = entry.text;
+        setCategory(entry.category);
+        $("entry-form-title").textContent = "Editar nota";
+        $("entry-save").textContent = "Guardar cambios";
+        $("entry-cancel").hidden = false;
+        $("entry-error").textContent = "";
+        updateCount();
+        renderEntries();
+        textInput.focus();
+      });
+      del.textContent = "Borrar";
+      del.className = "danger";
+      del.setAttribute("aria-label", `Borrar nota: ${entry.text.slice(0, 40)}`);
+      // Dos pasos para no borrar por accidente: «Borrar» → «¿Seguro?». El estado sobrevive al repintado.
+      if (confirming === entry.id) {
+        del.dataset.confirm = "1";
+        del.textContent = "¿Seguro?";
+      }
+      del.addEventListener("click", async () => {
+        if (confirming !== entry.id) {
+          confirming = entry.id;
+          clearTimeout(confirmTimer);
+          confirmTimer = setTimeout(() => {
+            confirming = null;
+            renderEntries();
+          }, 3000);
+          renderEntries();
+          $("dia-entries").querySelector(`[data-id="${entry.id}"] .danger`)?.focus();
+          return;
+        }
+        confirming = null;
+        clearTimeout(confirmTimer);
+        if (editing === entry.id) resetForm();
+        await store.removeEntry(entry.id, entry.day);
+        textInput.focus();
+      });
+      tools.append(chip, edit, del);
+      li.append(when, text, tools);
+      return li;
+    }),
+  );
+}
+
+/** Abre el modal de un día con sus festivos y su agenda. */
+function showDay(d, holidaysOfDay) {
+  openDay = { d, iso: isoDay(d) };
+  $("dia-weekday").textContent = weekdayNames[date(yr, mo, d).getDay()];
+  $("dia-title").textContent = `${d} de ${months[mo].toLowerCase()} de ${yr}`;
+  $("dia-holidays").hidden = !holidaysOfDay;
   $("fiesta-list").replaceChildren(
-    ...list.map(({ name, scope }) => {
+    ...(holidaysOfDay ?? []).map(({ name, scope }) => {
       const li = document.createElement("li"),
         b = document.createElement("strong"),
         s = document.createElement("span");
@@ -296,12 +430,71 @@ function showHoliday(d, list) {
       return li;
     }),
   );
+  resetForm();
+  renderEntries();
   dlg.showModal();
 }
-// Clic fuera del contenido del modal: se cierra.
-$("fiesta").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = textInput.value.trim();
+  if (!text) {
+    $("entry-error").textContent = "Escribe algo en la nota.";
+    textInput.focus();
+    return;
+  }
+  const time = timeInput.value || null,
+    category = selectedCategory(),
+    id = editing,
+    { iso } = openDay;
+  // Se vacía ya (no al terminar de guardar) para no borrar lo que se empiece a escribir mientras tanto.
+  resetForm();
+  textInput.focus();
+  try {
+    if (id) await store.updateEntry(id, iso, time, text, category);
+    else await store.addEntry(iso, time, text, category);
+    renderEntries();
+  } catch {
+    if (!textInput.value) {
+      editing = id;
+      if (id) $("entry-save").textContent = "Guardar cambios";
+      timeInput.value = time ?? "";
+      textInput.value = text;
+      setCategory(category);
+    }
+    $("entry-error").textContent = "No se pudo guardar la nota. Inténtalo de nuevo.";
+  }
 });
+textInput.addEventListener("input", () => {
+  $("entry-error").textContent = "";
+  updateCount();
+});
+// Ctrl/Cmd + Intro guarda desde el cuadro de texto.
+textInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
+});
+$("entry-allday").addEventListener("click", () => {
+  timeInput.value = "";
+  textInput.focus();
+});
+$("entry-cancel").addEventListener("click", () => {
+  resetForm();
+  renderEntries();
+  textInput.focus();
+});
+// Clic fuera del contenido del modal: se cierra.
+dlg.addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) dlg.close();
+});
+dlg.addEventListener("close", () => {
+  const d = openDay?.d;
+  openDay = null;
+  confirming = null;
+  resetForm();
+  // El calendario se vuelve a pintar mientras el modal está abierto: se devuelve el foco al día.
+  document.querySelector(`#dates [data-day="${d}"]`)?.focus();
+});
+
 function renderCalendar() {
   const items = holidays(yr, mo),
     mapping = dayMap(items),
@@ -312,26 +505,45 @@ function renderCalendar() {
   const grid = document.createDocumentFragment();
   for (let cell = 0; cell < 42; cell++) {
     const d = cell - first + 1,
-      names = d >= 1 && d <= total ? mapping.get(d) : null,
-      el = document.createElement(names ? "button" : "span");
+      inMonth = d >= 1 && d <= total,
+      names = inMonth ? mapping.get(d) : null,
+      el = document.createElement(inMonth ? "button" : "span");
     el.className = "day" + (cell % 7 >= 5 ? " weekend" : "");
-    if (d < 1 || d > total) {
+    if (!inMonth) {
       el.setAttribute("aria-hidden", "true");
     } else {
-      const today = d === now.getDate() && mo === now.getMonth() && yr === now.getFullYear();
+      const today = d === now.getDate() && mo === now.getMonth() && yr === now.getFullYear(),
+        dayNotes = store.entriesFor(isoDay(d)),
+        notes = dayNotes.length;
+      el.type = "button";
+      el.dataset.day = d;
       el.textContent = d;
       el.setAttribute(
         "aria-label",
-        `${weekdays[(cell + 1) % 7]} ${d}${names ? ", festivo: " + names.map((n) => n.name).join(", ") : ""}${today ? ", hoy" : ""}`,
+        `${weekdays[(cell + 1) % 7]} ${d}${names ? ", festivo: " + names.map((n) => n.name).join(", ") : ""}${notes ? ", " + notesLabel(notes) : ""}${today ? ", hoy" : ""}. Abrir agenda`,
       );
+      el.title = [...(names ?? []).map((n) => n.name), notes ? notesLabel(notes) : ""]
+        .filter(Boolean)
+        .join(" · ");
+      if (notes) {
+        // Un punto por categoría presente (máximo 3), con el color de cada una.
+        const dots = document.createElement("span");
+        dots.className = "day-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (const id of [...new Set(dayNotes.map((n) => n.category))].slice(0, 3)) {
+          const dot = document.createElement("i");
+          dot.style.setProperty("--cat", categoryOf(id).color);
+          dots.append(dot);
+        }
+        el.append(dots);
+        el.classList.add("has-notes");
+      }
       if (names) {
-        el.type = "button";
-        el.title = names.map((n) => n.name).join(" · ");
         el.classList.add("holiday");
         // Solo festivo en alguna comunidad: se marca con un anillo en vez de relleno.
         if (!names.some((n) => n.scope === ESP)) el.classList.add("regional");
-        el.addEventListener("click", () => showHoliday(d, names));
       }
+      el.addEventListener("click", () => showDay(d, names));
       if (today) {
         el.classList.add("today");
         el.setAttribute("aria-current", "date");
@@ -339,7 +551,10 @@ function renderCalendar() {
     }
     grid.append(el);
   }
+  // Al repintar (p. ej. tras sincronizar) se conserva el foco del teclado en el mismo día.
+  const focused = document.activeElement?.closest?.("#dates [data-day]")?.dataset.day;
   $("dates").replaceChildren(grid);
+  if (focused) $("dates").querySelector(`[data-day="${focused}"]`)?.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -384,6 +599,7 @@ window.addEventListener("keydown", (e) => {
     e.ctrlKey ||
     e.metaKey ||
     e.shiftKey ||
+    dlg.open ||
     e.target.closest?.("input,select,textarea,[contenteditable]")
   )
     return;
@@ -400,6 +616,8 @@ if (Number.isInteger(requested) && requested >= 1 && requested <= 12) mo = reque
 store.onChange((state) => {
   renderImage();
   renderMessage();
+  renderCalendar(); // puntos de los días con notas
+  renderEntries(); // si el modal está abierto
   const note = $("sync-note");
   if (note) note.textContent = syncText(state);
 });
