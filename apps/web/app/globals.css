@@ -136,6 +136,16 @@ h1 em {
   color: var(--muted);
   font-size: 0.76rem;
 }
+.usage {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.usage strong {
+  color: var(--blue);
+  font-weight: 800;
+}
 .demo {
   min-width: 0;
   background: var(--blue);
@@ -530,6 +540,27 @@ html {
 }
 .site-footer .end a:hover {
   text-decoration-color: currentColor;
+}
+/* Línea de créditos y enlaces: todo centrado. */
+.site-footer .end {
+  justify-content: center;
+  text-align: center;
+}
+.site-footer .end a {
+  margin-left: 0;
+}
+.site-footer .connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.site-footer .connect-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #aab4ff;
 }
 .site-footer a:focus-visible {
   outline: 2px solid #f5df7e;

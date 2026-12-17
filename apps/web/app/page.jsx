@@ -1,5 +1,6 @@
 import DropIcon from "../components/DropIcon";
 import InkDemo from "../components/InkDemo";
+import UsageStats from "../components/UsageStats";
 
 const STEPS = [
   ["01", "En seco, no se ve", "Una capa blanca opaca esconde la ilustración y el mensaje."],
@@ -17,6 +18,14 @@ const STEPS = [
 
 // /calendario es un HTML estático (rewrite en next.config.mjs): enlace normal, no <Link>.
 const CALENDARIO = "/calendario";
+
+const REDDERLABS = "https://redderlabs.com";
+// Enlaces del bloque «Conectar» del footer de redderlabs.com (sin email ni clave PGP).
+const CONNECT = [
+  ["GitHub", "https://github.com/RedderLabs"],
+  ["X", "https://x.com/redderlabs"],
+  ["LinkedIn", "https://www.linkedin.com/in/julianrodriguezjimenez/"],
+];
 
 export default function Home() {
   return (
@@ -46,6 +55,7 @@ export default function Home() {
                 Abrir el calendario completo <span aria-hidden="true">→</span>
               </a>
               <span className="meta">Sin instalación · Funciona en el navegador</span>
+              <UsageStats />
             </div>
           </div>
           <InkDemo />
@@ -73,7 +83,24 @@ export default function Home() {
               <DropIcon />
               Tinta Viva
             </span>
-            <span>Prototipo digital de calendario hidrocrómico · RedderLabs</span>
+            <span className="credit">
+              Prototipo digital de calendario hidrocrómico ·{" "}
+              <a href={REDDERLABS} target="_blank" rel="noopener">
+                RedderLabs
+              </a>
+            </span>
+            <nav className="connect" aria-label="Conectar con RedderLabs">
+              <span className="connect-label">Conectar</span>
+              {CONNECT.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  {...(href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
             <a href={CALENDARIO}>
               Abrir el calendario <span aria-hidden="true">→</span>
             </a>

@@ -49,6 +49,12 @@ const SCHEMA = [
    )`,
   // Categoría (color) de la nota: personal, trabajo, familia, salud, ocio o importante.
   `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS category text`,
+  // Contadores públicos y anónimos: personas que usan el calendario y que lo han instalado.
+  `CREATE TABLE IF NOT EXISTS tv_stats (
+     metric text PRIMARY KEY,
+     value  bigint NOT NULL DEFAULT 0
+   )`,
+  `INSERT INTO tv_stats (metric) VALUES ('users'), ('installs') ON CONFLICT DO NOTHING`,
 ];
 
 /** Crea las tablas si no existen (una vez por proceso). */

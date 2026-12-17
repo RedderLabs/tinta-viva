@@ -208,7 +208,16 @@ zone.addEventListener("click", (e) => {
 zone.addEventListener("contextmenu", (e) => e.preventDefault());
 $("water").addEventListener("click", wetAll);
 $("dry").addEventListener("click", () => dry());
+// Secado: «Lento» la primera vez; después se recuerda lo que elija el usuario.
+const SPEED_KEY = "tinta-viva-secado";
+try {
+  const saved = localStorage.getItem(SPEED_KEY);
+  if (saved && saved in rates) $("speed").value = saved;
+} catch {}
 $("speed").addEventListener("change", () => {
+  try {
+    localStorage.setItem(SPEED_KEY, $("speed").value);
+  } catch {}
   if (reduced.matches && wet) armSteady();
 });
 reduced.addEventListener("change", () => dry());

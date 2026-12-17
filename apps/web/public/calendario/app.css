@@ -937,3 +937,37 @@ button.day.holiday:not(.regional){background:var(--coral)}
 .agenda-tools{align-items:center;flex-wrap:wrap}
 .agenda-item .agenda-when{color:var(--cat,#1f2fae)}
 @media (min-width:760px){.agenda-cat{min-height:44px;font-size:.98rem}.agenda-chip{font-size:.86rem}}
+
+/* ---- Tour de primera visita (tour.js) ---- */
+.mast-help{appearance:none;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.page-calendar .mast-help{color:inherit}
+.page-calendar .mast-help:focus-visible{outline:3px solid #2639c5;outline-offset:2px}
+@media(max-width:420px){.mast-help .long-label{display:none}}
+.tour{position:fixed;inset:0;z-index:1000;font-family:var(--body)}
+.tour-spot{position:fixed;border-radius:16px;box-shadow:0 0 0 2px #f5df7e,0 0 0 9999px #0b114aa6;transition:left .3s ease,top .3s ease,width .3s ease,height .3s ease;pointer-events:none}
+.tour.centered .tour-spot{box-shadow:0 0 0 9999px #0b114aa6}
+.tour-card{position:fixed;width:min(360px,calc(100vw - 24px));background:#fffdf8;color:#161a35;border-radius:16px;padding:20px 20px 14px;box-shadow:0 24px 60px #0b114a66;transition:left .3s ease,top .3s ease;animation:fiesta-in .2s ease-out}
+.tour.centered .tour-card{left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));animation:none}
+.tour-step{margin:0;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#515366;font-weight:700}
+.tour-card h2{font:600 1.45rem/1.15 var(--head);margin:4px 0 8px;color:#2639c5}
+.tour-card #tour-text{margin:0;line-height:1.45;font-size:.98rem}
+.tour-dots{display:flex;gap:6px;margin:14px 0 12px}
+.tour-dots span{width:7px;height:7px;border-radius:50%;background:#e4e0d5;transition:width .2s,background .2s}
+.tour-dots span.on{width:20px;border-radius:4px;background:#2639c5}
+.tour-actions{display:flex;align-items:center;gap:8px}
+.tour-actions>span{flex:1}
+.tour-skip,.tour-btn{appearance:none;font:650 .95rem var(--body);min-height:44px;border-radius:8px;cursor:pointer}
+.tour-skip{border:0;background:none;color:#515366;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+.tour-btn{border:1px solid #e4e0d5;background:#fff;color:#161a35;padding:8px 14px}
+.tour-btn.primary{background:#2639c5;border-color:#2639c5;color:#fff}
+.tour-btn:hover,.tour-skip:hover{filter:brightness(.94)}
+.tour button:focus-visible{outline:3px solid #f5df7e;outline-offset:2px}
+.tour [hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.tour-spot,.tour-card{transition:none;animation:none}}
+
+/* ---- Contador público de la cabecera (stats.js) ---- */
+.mast-stats{order:2;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#515366;letter-spacing:.12em}
+.mast-stats[hidden]{display:none}
+.mast-stats strong{color:#2639c5;font-weight:800}
+.mast-stats .stats-sep{opacity:.6}
+@media(max-width:600px){.mast-stats .stats-sep,.mast-stats .stats-installs{display:none}}
