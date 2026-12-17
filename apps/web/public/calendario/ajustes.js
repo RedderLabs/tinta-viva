@@ -99,8 +99,25 @@ function buildTile(m) {
   return li;
 }
 
+// Mientras se lee el almacenamiento del dispositivo se muestran skeletons en lugar de
+// las ilustraciones de ejemplo (así no parpadean antes de cambiar a tus imágenes).
+// Si la carga falla o tarda demasiado, se deja de esperar y se pinta lo que haya.
+let waiting = true;
+const loading = () => waiting && !store.state.loaded;
+const LOADING = Symbol("cargando"); // distinto de cualquier URL y de null (mes sin imagen)
+
 function renderTile(m) {
   const t = tiles[m];
+  const busy = loading();
+  t.go.classList.toggle("skeleton", busy);
+  // Mientras carga no se puede elegir, quitar ni escribir (se pisaría al terminar).
+  t.input.disabled = t.msg.disabled = busy;
+  if (busy) {
+    if (t.src !== LOADING) (t.src = LOADING), t.go.replaceChildren();
+    t.pickText.textContent = "Elegir";
+    t.del.hidden = true;
+    return;
+  }
   const src = store.imageURL(m);
   if (t.src !== src) {
     t.src = src;
@@ -125,7 +142,15 @@ function renderTile(m) {
 
 function render() {
   for (let m = 0; m < 12; m++) renderTile(m);
-  $("code").textContent = store.state.code ?? (store.state.online ? "Preparando…" : "Sin conexión");
+  $("gallery").setAttribute("aria-busy", String(loading()));
+  const code = $("code");
+  if (!store.state.code && store.state.online && loading()) {
+    code.classList.add("is-loading");
+    code.innerHTML = '<span class="skeleton skeleton-line" aria-hidden="true"></span><span class="sr">Preparando…</span>';
+  } else {
+    code.classList.remove("is-loading");
+    code.textContent = store.state.code ?? (store.state.online ? "Preparando…" : "Sin conexión");
+  }
   $("copy").disabled = !store.state.code;
   $("sync-note").textContent = syncText(store.state);
 }
@@ -164,4 +189,10 @@ $("link-form").addEventListener("submit", async (e) => {
 });
 
 registerServiceWorker();
-store.load();
+const stopWaiting = () => {
+  if (!waiting) return;
+  waiting = false;
+  render();
+};
+store.load().catch(stopWaiting);
+setTimeout(stopWaiting, 8000);

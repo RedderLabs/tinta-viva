@@ -1,6 +1,6 @@
 // Service worker del calendario (scope /calendario). Está en la raíz porque la página
 // vive en /calendario (sin barra final) y un SW en /calendario/ no podría controlarla.
-const CACHE = "tinta-viva-calendario-v26";
+const CACHE = "tinta-viva-calendario-v27";
 const PAGES = ["/calendario", "/calendario/ajustes"];
 const PRECACHE = [
   ...PAGES,

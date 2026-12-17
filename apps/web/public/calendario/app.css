@@ -971,3 +971,12 @@ button.day.holiday:not(.regional){background:var(--coral)}
 .mast-stats strong{color:#2639c5;font-weight:800}
 .mast-stats .stats-sep{opacity:.6}
 @media(max-width:600px){.mast-stats .stats-sep,.mast-stats .stats-installs{display:none}}
+
+/* ---- Skeletons de carga (se usan donde una página espera datos) ---- */
+.skeleton{position:relative;overflow:hidden;background:#e4e0d5 !important;border-color:transparent !important;color:transparent}
+.skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,#fffdf8a6,transparent);animation:skeleton-shine 1.4s ease-in-out infinite}
+@keyframes skeleton-shine{to{transform:translateX(100%)}}
+.skeleton-line{display:inline-block;width:17ch;height:1.1em;border-radius:6px;vertical-align:middle}
+.code.is-loading{border-style:solid}
+@media(prefers-reduced-motion:reduce){.skeleton::after{animation:none;background:none}}
+.tile-pick:has(input:disabled){opacity:.45;pointer-events:none}
