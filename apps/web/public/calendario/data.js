@@ -509,10 +509,45 @@ export function syncText(state) {
 
 /** Service worker del calendario (uso sin conexión e instalación como app). */
 export function registerServiceWorker() {
-  if ("serviceWorker" in navigator)
-    addEventListener("load", () =>
-      navigator.serviceWorker
-        .register("/calendario-sw.js", { scope: "/calendario" })
-        .catch(() => {}),
-    );
+  if (!("serviceWorker" in navigator)) return;
+  const sw = navigator.serviceWorker;
+  let touched = false,
+    controlled = !!sw.controller;
+  for (const type of ["pointerdown", "keydown", "input"])
+    addEventListener(type, () => (touched = true), { capture: true, once: true });
+
+  sw.addEventListener("controllerchange", () => {
+    // La primera instalación también cambia el controlador, pero no es una actualización.
+    if (!controlled) return void (controlled = true);
+    // Si ya se está usando, recargar podría perder una nota o una subida: se avisa.
+    if (touched || document.querySelector("dialog[open], .tour")) showUpdateNotice();
+    else location.reload();
+  });
+
+  addEventListener("load", () =>
+    sw
+      .register("/calendario-sw.js", { scope: "/calendario" })
+      .then((reg) =>
+        // La app instalada puede pasar días abierta: se comprueba al volver a ella.
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        }),
+      )
+      .catch(() => {}),
+  );
+}
+
+function showUpdateNotice() {
+  if (document.querySelector(".update-notice")) return;
+  const notice = document.createElement("div"),
+    text = document.createElement("span"),
+    button = document.createElement("button");
+  notice.className = "update-notice";
+  notice.setAttribute("role", "status");
+  text.textContent = "Hay una versión nueva del calendario.";
+  button.type = "button";
+  button.textContent = "Actualizar";
+  button.addEventListener("click", () => location.reload());
+  notice.append(text, button);
+  document.body.append(notice);
 }

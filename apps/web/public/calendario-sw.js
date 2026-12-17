@@ -1,6 +1,6 @@
 // Service worker del calendario (scope /calendario). Está en la raíz porque la página
 // vive en /calendario (sin barra final) y un SW en /calendario/ no podría controlarla.
-const CACHE = "tinta-viva-calendario-v27";
+const CACHE = "tinta-viva-calendario-v28";
 const PAGES = ["/calendario", "/calendario/ajustes"];
 const PRECACHE = [
   ...PAGES,
@@ -21,7 +21,9 @@ const PRECACHE = [
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // "reload" evita guardar como nueva una copia antigua de la caché HTTP del navegador.
+  const fresh = PRECACHE.map((url) => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -64,7 +66,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Archivos del calendario: se sirven de caché y se actualizan en segundo plano.
+  // Código y estilos: red primero, para que coincidan con la página recién publicada.
+  if (url.origin === location.origin && /^\/calendario\/[^/]+\.(js|css)$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(request, { cache: "no-cache" })
+        .then((res) => (res.ok ? put(request, res) : caches.match(request).then((hit) => hit || res)))
+        .catch(() => caches.match(request).then((hit) => hit || Response.error())),
+    );
+    return;
+  }
+
+  // Resto (SQLite, iconos): se sirve de caché y se actualiza en segundo plano.
   if (url.origin === location.origin && (url.pathname.startsWith("/calendario/") || url.pathname === "/favicon.svg")) {
     event.respondWith(
       caches.match(request).then((hit) => {
