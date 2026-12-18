@@ -2,13 +2,19 @@ import "server-only";
 import { neon } from "@neondatabase/serverless";
 
 // Neon (PostgreSQL) es la copia de respaldo con la que se sincronizan los SQLite de cada dispositivo.
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "Falta DATABASE_URL (cadena de conexión de Neon). Copia .env.example a .env.local.",
-  );
+// La conexión se crea en la primera consulta: así el build no necesita DATABASE_URL.
+function client() {
+  if (!process.env.DATABASE_URL)
+    throw new Error(
+      "Falta DATABASE_URL (cadena de conexión de Neon). Copia .env.example a .env.local.",
+    );
+  return (globalThis.__tintaVivaSql ??= neon(process.env.DATABASE_URL));
 }
 
-export const sql = (globalThis.__tintaVivaSql ??= neon(process.env.DATABASE_URL));
+/** Igual que el cliente de Neon: sql`...` y sql.query(texto, valores). */
+export const sql = Object.assign((...args) => client()(...args), {
+  query: (...args) => client().query(...args),
+});
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS tv_users (
@@ -23,6 +29,14 @@ const SCHEMA = [
      last_seen  timestamptz NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS tv_sessions_user ON tv_sessions(user_id)`,
+  // Cada sesión es un dispositivo vinculado al código: id público (para poder quitarlo),
+  // nombre legible ("Chrome en Android") y marca de quitado desde otro dispositivo.
+  `ALTER TABLE tv_sessions ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid()`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS tv_sessions_id ON tv_sessions(id)`,
+  `ALTER TABLE tv_sessions ADD COLUMN IF NOT EXISTS device text`,
+  `ALTER TABLE tv_sessions ADD COLUMN IF NOT EXISTS revoked_at timestamptz`,
+  // Cuenta borrada: sin datos ni código; se guarda un tiempo para que sus dispositivos se enteren.
+  `ALTER TABLE tv_users ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
   // Marcas de tiempo en ms (las pone el dispositivo): gana el cambio más reciente.
   // image NULL con image_updated_at > 0 = imagen borrada.
   `CREATE TABLE IF NOT EXISTS tv_months (

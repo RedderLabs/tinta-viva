@@ -78,8 +78,14 @@ async function api(method, path, body, type, headers = {}) {
     init.body = type ? body : JSON.stringify(body);
   }
   const res = await fetch(`/api${path}`, init);
-  if (res.status === 401) return null;
-  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  const data = res.headers.get("content-type")?.includes("json")
+    ? await res.json().catch(() => null)
+    : null;
+  if (res.status === 401) {
+    // Quitado desde otro dispositivo: no debe volver a entrar solo con el código guardado.
+    if (data?.revoked) throw Object.assign(new HttpError(401, data.error), { revoked: true });
+    return null;
+  }
   if (!res.ok) throw new HttpError(res.status, data?.error || "Error del servidor.");
   return data;
 }
@@ -276,7 +282,18 @@ export function createStore() {
 
   /** Sesión de este dispositivo. Si se perdió la cookie, se recupera con el código guardado en su SQLite. */
   async function session() {
-    let me = await api("GET", "/me");
+    let me;
+    try {
+      me = await api("GET", "/me");
+    } catch (e) {
+      if (!e.revoked) throw e;
+      // Lo quitaron de su código desde otro dispositivo: se borra la copia local y empieza con uno nuevo.
+      await local("reset");
+      for (const { url } of urls.values()) URL.revokeObjectURL(url);
+      urls.clear();
+      state.removed = true;
+      return api("POST", "/session");
+    }
     if (me) return me;
     const saved = await local("getMeta", "code");
     if (saved) {
@@ -453,7 +470,47 @@ export function createStore() {
     await sync();
   }
 
+  /** Saca este dispositivo de su código: borra la copia local y empieza con un código nuevo. */
+  async function unlink() {
+    await sync(); // lo pendiente se sube antes al código actual
+    if (state.pending || state.pendingEntries)
+      throw new HttpError(0, "Hay cambios sin subir. Conéctate a internet e inténtalo de nuevo.");
+    await api("DELETE", "/session");
+    await local("reset");
+    for (const { url } of urls.values()) URL.revokeObjectURL(url);
+    urls.clear();
+    state.code = null;
+    await refresh();
+    await sync();
+  }
+
+  /** Cambia el código de sincronización; los dispositivos vinculados siguen funcionando. */
+  async function rotateCode() {
+    const me = await api("POST", "/session/code");
+    if (!me) throw new HttpError(401, "No hay sesión. Recarga la página e inténtalo de nuevo.");
+    state.code = me.code;
+    await local("setMeta", "code", me.code);
+    emit();
+    return me.code;
+  }
+
+  /** Borra la cuenta en el servidor y la copia de este dispositivo; empieza con un código nuevo vacío. */
+  async function deleteAccount() {
+    await api("DELETE", "/session/account");
+    await local("reset");
+    for (const { url } of urls.values()) URL.revokeObjectURL(url);
+    urls.clear();
+    state.code = null;
+    await refresh();
+    await sync();
+    state.removed = false; // lo ha borrado este dispositivo: no mostrar «se quitó desde otro»
+    emit();
+  }
+
   return {
+    unlink,
+    rotateCode,
+    deleteAccount,
     state,
     load,
     sync,
@@ -465,6 +522,10 @@ export function createStore() {
     removeImage,
     setMessage,
     link,
+    /** Dispositivos vinculados al código: [{ id, name, createdAt, lastSeen, current }] o null sin sesión. */
+    devices: async () => (await api("GET", "/session/devices"))?.devices ?? null,
+    /** Quita otro dispositivo del código; devuelve la lista actualizada. */
+    removeDevice: async (id) => (await api("DELETE", "/session/devices", { id }))?.devices ?? null,
     /** Notas de un día ("YYYY-MM-DD"), ordenadas: primero las de todo el día y luego por hora. */
     entriesFor: (day) =>
       [...(state.entries.get(day) ?? [])].sort(
@@ -493,6 +554,8 @@ export function createStore() {
 /** Texto corto con el estado de sincronización. */
 export function syncText(state) {
   if (!state.loaded) return "";
+  if (state.removed && !state.syncing)
+    return "Este dispositivo se quitó de tu código desde otro dispositivo. Ahora tiene un código nuevo.";
   if (!state.persistent && state.online)
     return "Este navegador no permite guardar aquí: tus cambios se guardan solo en tu cuenta.";
   if (state.syncing) return "Sincronizando…";

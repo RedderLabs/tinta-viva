@@ -9,6 +9,7 @@ const nextConfig = {
     return [
       { source: "/calendario", destination: "/calendario/index.html" },
       { source: "/calendario/ajustes", destination: "/calendario/ajustes.html" },
+      { source: "/calendario/cuenta", destination: "/calendario/cuenta.html" },
     ];
   },
 };

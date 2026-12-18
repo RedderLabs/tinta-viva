@@ -23,5 +23,5 @@ export async function POST(request) {
   if (!user) return error(404, "Ese código no existe. Revísalo e inténtalo de nuevo.");
   const res = json(await profile(user));
   await endSession(request, res);
-  return setSessionCookie(res, await startSession(user.id));
+  return setSessionCookie(res, await startSession(user.id, request));
 }

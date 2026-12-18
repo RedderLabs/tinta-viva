@@ -9,6 +9,7 @@
 <link rel="manifest" href="/calendario/manifest.webmanifest">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/calendario/icon-512.png">
+<script src="/calendario/a11y.js"></script>
 <link rel="stylesheet" href="/calendario/app.css">
 <link rel="modulepreload" href="/calendario/data.js">
 <script type="module" src="/calendario/ajustes.js"></script>
@@ -17,15 +18,14 @@
 <header class="hero hero-compact"><div class="wrap">
 <div class="mast"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2C13 9 6 14 6 21a10 10 0 0 0 20 0c0-7-7-12-10-19Z" stroke="currentColor" stroke-width="1.7"/><path d="M10 21c0 3 2 5 5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Tinta Viva
 <a class="mast-link" href="/calendario" aria-label="Volver al calendario">← Volver<span class="long-label"> al calendario</span></a></div>
-<h1>Ajustes</h1><p class="lead">Elige la imagen y el mensaje oculto de cada mes. Se guardan en este dispositivo y se sincronizan con tu código.</p>
+<h1>Ajustes</h1><p class="lead">La imagen y el mensaje oculto de cada mes, sincronizados con tu código.</p>
 </div></header>
 <main class="wrap settings">
 <section class="panel" aria-labelledby="year-title"><span class="eyebrow">01 / Tu año</span><h2 id="year-title">Imagen y mensaje de cada mes</h2><p>Toca la imagen de un mes para verlo en el calendario. El mensaje aparece sobre la imagen al mojarla (máximo 50 caracteres; si lo dejas vacío se usa uno de ejemplo).</p><ul class="gallery settings-gallery" id="gallery"></ul><p class="status" id="gallery-status" role="status"></p></section>
-<section class="panel sync-panel" aria-labelledby="sync-title"><span class="eyebrow">02 / Sincroniza</span><h2 id="sync-title">Tu código</h2>
-<p>Escríbelo en otro dispositivo para ver allí tus mismas imágenes y mensajes. Guárdalo bien: quien lo tenga puede cambiar tu calendario.</p>
-<div class="code-row"><output class="code" id="code" aria-live="polite">Preparando…</output><button type="button" class="ctl" id="copy" disabled>Copiar</button></div>
+<section class="panel sync-panel" aria-labelledby="sync-title"><span class="eyebrow">02 / Cuenta</span><h2 id="sync-title">Tu código y tus dispositivos</h2>
+<p>Consulta o cambia tu código de sincronización, mira qué dispositivos lo usan y quita los que no quieras.</p>
 <p class="sync-note" id="sync-note" role="status"></p>
-<form class="link-form" id="link-form"><label for="link-code">¿Tienes el código de otro dispositivo?</label><div class="code-row"><input class="msg" id="link-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TV-XXXX-XXXX-XXXX" maxlength="24" required><button type="submit" class="ctl primary-dark">Usar este código</button></div><p class="hint">Este dispositivo pasará a mostrar las imágenes y mensajes de ese código. Lo de ahora sigue guardado en tu código actual: apúntalo si quieres recuperarlo.</p><p class="status" id="link-status" role="status"></p></form>
+<div class="code-row"><a class="ctl primary-dark" href="/calendario/cuenta">Ir a tu cuenta</a></div>
 </section>
 <section class="panel"><span class="eyebrow">03 / Descubre</span><h2>Cómo funciona la tinta</h2><p>En seco es opaca. Al mojarla se vuelve transparente y, al secarse, vuelve a cubrir la imagen. La cuadrícula de días queda siempre fuera de la tinta.</p><p>Tus imágenes se guardan en una base SQLite dentro de este dispositivo, así que el calendario funciona sin conexión. Cuando hay red, se copian a tu cuenta para sincronizarlas.</p></section>
 </main>

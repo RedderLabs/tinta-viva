@@ -361,7 +361,7 @@ h1 {
   margin: 7px 0 10px;
 }
 .eyebrow {
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   letter-spacing: 0.14em;
   font-weight: 700;
   color: var(--muted);
@@ -641,7 +641,7 @@ h1 {
 .page-calendar{background:var(--hero)}
 .page-calendar .hero{min-height:100svh}
 @media(min-width:1200px){
-  .page-calendar .wrap{width:min(1880px,calc(100% - 96px))}
+  .page-calendar .wrap,.page-settings .wrap{width:min(1880px,calc(100% - 96px))}
   .page-calendar .hero{padding:32px 0 40px}
   .page-calendar h1{font-size:clamp(2.4rem,3.2vw,3.4rem);margin:14px 0 6px}
   .page-calendar .info{margin-top:14px}
@@ -676,6 +676,17 @@ h1 {
 .hint{font-size:.8rem;color:var(--muted);margin-top:8px}
 .ctl.primary-dark{background:var(--blue);border-color:var(--blue);color:#fff}
 .page-settings .sync-note{color:var(--muted)}
+.devices{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.devices h3{font-size:.92rem;font-weight:700;margin:0}
+.device-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.device{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.device-info{display:grid;gap:4px;min-width:0}
+.device-info strong{font-size:.92rem;overflow-wrap:anywhere}
+.device-sub{font-size:.78rem;color:var(--muted)}
+.device-info .skeleton-line.device-sub{width:24ch;height:.9em}
+.device-tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--blue);color:var(--bg);font-size:.75rem;font-weight:700;vertical-align:middle}
+.device-del{flex:none}
+.ctl.danger{color:#a3221b;border-color:#d9a19c}
 @media(max-width:1199px){.settings-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:900px){.settings{grid-template-columns:1fr}}
 @media(max-width:560px){.settings-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -705,7 +716,7 @@ html:has(.page-settings){scroll-padding-top:calc(var(--head-h) + 16px)}
 @media(max-width:760px){
   .page-settings{--head-h:150px}
   .page-settings .hero{padding:calc(10px + env(safe-area-inset-top)) 0 12px}
-  .page-settings .hero .mast{font-size:.66rem;letter-spacing:.14em}
+  .page-settings .hero .mast{font-size:.72rem;letter-spacing:.14em}
   .page-settings .hero .mast svg{width:24px;height:24px}
   .page-settings .hero h1{font-size:1.75rem;margin:6px 0 2px}
   .page-settings .hero .lead{font-size:.82rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -984,3 +995,52 @@ button.day.holiday:not(.regional){background:var(--coral)}
 /* ---- Aviso de versión nueva (data.js) ---- */
 .update-notice{position:fixed;z-index:900;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 10px 10px 18px;border-radius:12px;background:#161a35;color:#fff;font:500 .95rem/1.35 var(--body);box-shadow:0 12px 36px #0b114a66}
 .update-notice button{appearance:none;border:0;border-radius:8px;min-height:44px;padding:8px 16px;background:#f5df7e;color:#161a35;font:650 .95rem var(--body);cursor:pointer}
+
+/* ---- Página de cuenta ---- */
+.account{grid-template-columns:repeat(2,minmax(0,1fr))}
+.account label[for="link-code"]{font-weight:700;font-size:.92rem}
+.account .msg{flex:1 1 220px;min-width:0;font:600 1rem ui-monospace,SFMono-Regular,Consolas,monospace;text-transform:uppercase}
+a.ctl{display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:900px){.account{grid-template-columns:1fr}}
+
+/* ---- Accesibilidad: opciones (en /calendario/cuenta) ---- */
+.a11y-options{border:0;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.a11y-option{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.a11y-option input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--blue);cursor:pointer}
+.a11y-option strong{display:block;font-size:.95rem}
+.a11y-option .hint{display:block;margin-top:2px}
+.a11y-option:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.a11y-option:has(input:checked){border-color:var(--blue)}
+
+/* ---- Accesibilidad: efectos (clases en <html> que pone a11y.js) ---- */
+/* Texto más grande: casi todo el tamaño va en rem, así que basta con subir la base. */
+html.a11y-text{font-size:118.75%}
+html.a11y-text .ctl,html.a11y-text .tile-del,html.a11y-text .tile-pick{min-height:48px}
+/* Más contraste */
+html.a11y-contrast .page-settings,html.a11y-contrast .page-calendar{--muted:#161a35;--line:#6b6e80}
+html.a11y-contrast .page-settings :is(.hint,.eyebrow,.lead,.sync-note,.device-sub,.tile-count,.tile-label,.status){color:#161a35 !important}
+html.a11y-contrast .page-settings .panel{border-color:#6b6e80}
+html.a11y-contrast a{text-decoration:underline;text-underline-offset:3px}
+html.a11y-contrast a.ctl{text-decoration:none}
+html.a11y-contrast :focus-visible{outline:3px solid #000 !important;outline-offset:3px !important;box-shadow:0 0 0 6px #fff !important}
+/* Reducir el movimiento */
+html.a11y-motion *,html.a11y-motion *::before,html.a11y-motion *::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+/* Letra más legible */
+html.a11y-readable{--body:Verdana,Tahoma,"Segoe UI",system-ui,sans-serif;--head:Verdana,Tahoma,"Segoe UI",system-ui,sans-serif}
+html.a11y-readable body{letter-spacing:.03em;word-spacing:.12em;line-height:1.6}
+@media(max-width:420px){.mast-account .long-label{display:none}}
+
+/* ---- Ajustes y cuenta: la misma cabecera que el calendario (sin saltos al cambiar de página) ---- */
+.page-settings .hero .lead{max-width:none}
+@media(min-width:1200px){
+  .page-settings .hero{padding-top:calc(32px + env(safe-area-inset-top))}
+  .page-settings .hero h1{font-size:clamp(2.4rem,3.2vw,3.4rem);margin:14px 0 6px}
+}
+@media(max-width:760px){
+  .page-settings .hero{padding-top:calc(12px + env(safe-area-inset-top))}
+  .page-settings .hero h1{font-size:clamp(1.55rem,6.4vw,2.6rem);margin:10px 0 2px}
+  /* Siempre dos líneas de alto, para que ajustes y cuenta empiecen a la misma altura */
+  .page-settings .hero .lead{min-height:calc(2 * 1.35em)}
+}
+/* Cuenta: las secciones de una misma fila con la misma altura, sin huecos */
+.account{align-items:stretch}

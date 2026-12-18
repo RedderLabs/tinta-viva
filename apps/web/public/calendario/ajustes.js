@@ -1,4 +1,14 @@
-import { createStore, errorText, illustration, MAX_MESSAGE, monthName, months, registerServiceWorker, sample, syncText } from "./data.js";
+import {
+  createStore,
+  errorText,
+  illustration,
+  MAX_MESSAGE,
+  monthName,
+  months,
+  registerServiceWorker,
+  sample,
+  syncText,
+} from "./data.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -113,7 +123,7 @@ function renderTile(m) {
   // Mientras carga no se puede elegir, quitar ni escribir (se pisaría al terminar).
   t.input.disabled = t.msg.disabled = busy;
   if (busy) {
-    if (t.src !== LOADING) (t.src = LOADING), t.go.replaceChildren();
+    if (t.src !== LOADING) ((t.src = LOADING), t.go.replaceChildren());
     t.pickText.textContent = "Elegir";
     t.del.hidden = true;
     return;
@@ -143,50 +153,12 @@ function renderTile(m) {
 function render() {
   for (let m = 0; m < 12; m++) renderTile(m);
   $("gallery").setAttribute("aria-busy", String(loading()));
-  const code = $("code");
-  if (!store.state.code && store.state.online && loading()) {
-    code.classList.add("is-loading");
-    code.innerHTML = '<span class="skeleton skeleton-line" aria-hidden="true"></span><span class="sr">Preparando…</span>';
-  } else {
-    code.classList.remove("is-loading");
-    code.textContent = store.state.code ?? (store.state.online ? "Preparando…" : "Sin conexión");
-  }
-  $("copy").disabled = !store.state.code;
   $("sync-note").textContent = syncText(store.state);
 }
 
 $("gallery").append(...months.map((_, m) => buildTile(m)));
 store.onChange(render);
 render();
-
-$("copy").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(store.state.code);
-    $("sync-note").textContent = "Código copiado.";
-  } catch {
-    getSelection().selectAllChildren($("code"));
-    $("sync-note").textContent = "Selecciona el código y cópialo.";
-  }
-});
-
-$("link-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = $("link-code");
-  const note = $("link-status");
-  const code = input.value.trim();
-  if (store.state.code && code.toUpperCase().replace(/[^A-Z0-9]/g, "") === store.state.code.replace(/-/g, "")) {
-    note.textContent = "Ese ya es el código de este dispositivo.";
-    return;
-  }
-  note.textContent = "Comprobando el código…";
-  try {
-    await store.link(code);
-    input.value = "";
-    note.textContent = "Listo: este dispositivo muestra ahora las imágenes y mensajes de ese código.";
-  } catch (err) {
-    note.textContent = errorText(err);
-  }
-});
 
 registerServiceWorker();
 const stopWaiting = () => {

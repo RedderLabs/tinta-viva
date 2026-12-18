@@ -6,7 +6,29 @@ import { ready, sql } from "./neon";
 export const COOKIE = "tv_session";
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60; // máximo que permiten los navegadores
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0/O, 1/I/L
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+// Una sesión sin uso en este tiempo caduca. Las quitadas se guardan lo que dura la cookie,
+// para que ese dispositivo sepa que lo quitaron y no vuelva a entrar solo con el código guardado.
+const SESSION_DAYS = 180;
+const REVOKED_DAYS = 400;
+
+/** Borra sesiones caducadas y quitadas antiguas (como mucho una vez al día por proceso). */
+function purgeSessions() {
+  const last = globalThis.__tintaVivaPurge ?? 0;
+  if (Date.now() - last < 24 * HOUR) return;
+  globalThis.__tintaVivaPurge = Date.now();
+  sql`
+    DELETE FROM tv_sessions
+    WHERE (revoked_at IS NULL AND last_seen < now() - make_interval(days => ${SESSION_DAYS}))
+       OR revoked_at < now() - make_interval(days => ${REVOKED_DAYS})`
+    .then(
+      () =>
+        sql`DELETE FROM tv_users WHERE deleted_at < now() - make_interval(days => ${REVOKED_DAYS})`,
+    )
+    .catch(() => {
+      globalThis.__tintaVivaPurge = last;
+    });
+}
 
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 
@@ -39,16 +61,121 @@ export async function createUser() {
   throw new Error("No se pudo generar un código único");
 }
 
+/** Borra imágenes, mensajes y notas, anula el código y quita todos los dispositivos (también este). */
+export async function deleteAccount(user) {
+  await sql`DELETE FROM tv_entries WHERE user_id = ${user.id}`;
+  await sql`DELETE FROM tv_months WHERE user_id = ${user.id}`;
+  // Un valor que normalizeCode nunca acepta: el código deja de existir.
+  await sql`
+    UPDATE tv_users SET deleted_at = now(), sync_code = 'borrado-' || id::text WHERE id = ${user.id}`;
+  await sql`UPDATE tv_sessions SET revoked_at = now() WHERE user_id = ${user.id} AND revoked_at IS NULL`;
+}
+
+/** Da al usuario un código nuevo. Las sesiones abiertas siguen valiendo; el código viejo deja de servir. */
+export async function rotateCode(user) {
+  for (let i = 0; i < 5; i++) {
+    const code = newSyncCode();
+    try {
+      const rows = await sql`
+        UPDATE tv_users SET sync_code = ${code} WHERE id = ${user.id} RETURNING sync_code`;
+      if (rows.length) return { ...user, syncCode: code };
+      return null;
+    } catch {
+      // Código repetido (UNIQUE): se prueba con otro.
+    }
+  }
+  throw new Error("No se pudo generar un código único");
+}
+
 export async function userByCode(code) {
   await ready();
   const [row] = await sql`SELECT id, sync_code FROM tv_users WHERE sync_code = ${code}`;
   return row ? { id: row.id, syncCode: row.sync_code } : null;
 }
 
-export async function startSession(userId) {
+/** Nombre legible del dispositivo a partir del User-Agent: "Chrome en Android". */
+export function deviceName(request) {
+  const ua = request.headers.get("user-agent") || "";
+  const browser = /SamsungBrowser/.test(ua)
+    ? "Samsung Internet"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /OPR\/|Opera/.test(ua)
+        ? "Opera"
+        : /Firefox\/|FxiOS/.test(ua)
+          ? "Firefox"
+          : /Chrome\/|CriOS/.test(ua)
+            ? "Chrome"
+            : /Safari\//.test(ua)
+              ? "Safari"
+              : null;
+  const os = /iPad/.test(ua)
+    ? "iPad"
+    : /iPhone|iPod/.test(ua)
+      ? "iPhone"
+      : /Android/.test(ua)
+        ? "Android"
+        : /CrOS/.test(ua)
+          ? "ChromeOS"
+          : /Windows/.test(ua)
+            ? "Windows"
+            : /Mac OS X|Macintosh/.test(ua)
+              ? "Mac"
+              : /Linux/.test(ua)
+                ? "Linux"
+                : null;
+  if (browser && os) return `${browser} en ${os}`;
+  return browser || os || "Dispositivo";
+}
+
+export async function startSession(userId, request) {
   const token = randomBytes(32).toString("base64url");
-  await sql`INSERT INTO tv_sessions (token_hash, user_id) VALUES (${hash(token)}, ${userId})`;
+  await sql`
+    INSERT INTO tv_sessions (token_hash, user_id, device)
+    VALUES (${hash(token)}, ${userId}, ${deviceName(request)})`;
   return token;
+}
+
+/** Borra la fila de la cookie actual si ya no vale (p. ej. el dispositivo fue quitado). */
+export async function dropStaleSession(request) {
+  const token = request.cookies.get(COOKIE)?.value;
+  if (token) await sql`DELETE FROM tv_sessions WHERE token_hash = ${hash(token)}`;
+}
+
+/** ¿Quitaron este dispositivo desde otro? (Así no vuelve a entrar solo con el código guardado.) */
+export async function sessionRevoked(request) {
+  const token = request.cookies.get(COOKIE)?.value;
+  if (!token) return false;
+  await ready();
+  const [row] = await sql`
+    SELECT 1 FROM tv_sessions WHERE token_hash = ${hash(token)} AND revoked_at IS NOT NULL`;
+  return Boolean(row);
+}
+
+/** Dispositivos vinculados al código del usuario (el actual primero). */
+export async function listDevices(user) {
+  const rows = await sql`
+    SELECT id, device, created_at, last_seen, token_hash = ${user.tokenHash} AS current
+    FROM tv_sessions WHERE user_id = ${user.id} AND revoked_at IS NULL
+      AND last_seen > now() - make_interval(days => ${SESSION_DAYS})
+    ORDER BY (token_hash = ${user.tokenHash}) DESC, last_seen DESC`;
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.device || "Dispositivo",
+    createdAt: new Date(r.created_at).toISOString(),
+    lastSeen: new Date(r.last_seen).toISOString(),
+    current: r.current,
+  }));
+}
+
+/** Quita otro dispositivo del código. Devuelve false si no existe o es el actual. */
+export async function revokeDevice(user, id) {
+  const rows = await sql`
+    UPDATE tv_sessions SET revoked_at = now()
+    WHERE id = ${id} AND user_id = ${user.id} AND revoked_at IS NULL
+      AND token_hash <> ${user.tokenHash}
+    RETURNING id`;
+  return rows.length > 0;
 }
 
 export function setSessionCookie(res, token) {
@@ -76,12 +203,17 @@ export async function currentUser(request) {
   await ready();
   const h = hash(token);
   const [row] = await sql`
-    SELECT u.id, u.sync_code, s.last_seen FROM tv_sessions s JOIN tv_users u ON u.id = s.user_id
-    WHERE s.token_hash = ${h}`;
+    SELECT u.id, u.sync_code, s.last_seen, s.device FROM tv_sessions s JOIN tv_users u ON u.id = s.user_id
+    WHERE s.token_hash = ${h} AND s.revoked_at IS NULL
+      AND s.last_seen > now() - make_interval(days => ${SESSION_DAYS})`;
   if (!row) return null;
-  if (Date.now() - new Date(row.last_seen).getTime() > DAY)
-    await sql`UPDATE tv_sessions SET last_seen = now() WHERE token_hash = ${h}`;
-  return { id: row.id, syncCode: row.sync_code };
+  purgeSessions();
+  // Última vez visto: se actualiza como mucho cada hora. Las sesiones antiguas, sin nombre, lo reciben aquí.
+  if (Date.now() - new Date(row.last_seen).getTime() > HOUR || !row.device)
+    await sql`
+      UPDATE tv_sessions SET last_seen = now(), device = coalesce(device, ${deviceName(request)})
+      WHERE token_hash = ${h}`;
+  return { id: row.id, syncCode: row.sync_code, tokenHash: h };
 }
 
 /** Las peticiones que cambian datos deben venir de este mismo sitio. */

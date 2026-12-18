@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cuenta · Tinta Viva</title>
+<meta name="theme-color" content="#f5f2e9">
+<link rel="manifest" href="/calendario/manifest.webmanifest">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/calendario/icon-512.png">
+<script src="/calendario/a11y.js"></script>
+<link rel="stylesheet" href="/calendario/app.css">
+<link rel="modulepreload" href="/calendario/data.js">
+<script type="module" src="/calendario/cuenta.js"></script>
+</head>
+<body class="page-settings">
+<header class="hero hero-compact"><div class="wrap">
+<div class="mast"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2C13 9 6 14 6 21a10 10 0 0 0 20 0c0-7-7-12-10-19Z" stroke="currentColor" stroke-width="1.7"/><path d="M10 21c0 3 2 5 5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Tinta Viva
+<a class="mast-link" id="back" href="/calendario" aria-label="Volver al calendario">← Volver<span class="long-label" id="back-label"> al calendario</span></a></div>
+<h1>Cuenta</h1><p class="lead">Tu código de sincronización, los dispositivos que lo usan y tus datos.</p>
+</div></header>
+<main class="wrap settings account">
+<section class="panel sync-panel" aria-labelledby="sync-title"><span class="eyebrow">01 / Tu código</span><h2 id="sync-title">Código de sincronización</h2>
+<p>Escríbelo en otro dispositivo para ver allí tus mismas imágenes, mensajes y notas. Guárdalo bien: quien lo tenga puede cambiar tu calendario. Si crees que alguien más lo conoce, cámbialo: los dispositivos de la lista seguirán funcionando.</p>
+<div class="code-row"><output class="code" id="code" aria-live="polite">Preparando…</output><button type="button" class="ctl" id="copy" disabled>Copiar</button><button type="button" class="ctl" id="rotate" disabled>Cambiar código</button></div>
+<p class="sync-note" id="sync-note" role="status"></p>
+</section>
+<section class="panel" aria-labelledby="devices-title"><span class="eyebrow">02 / Dispositivos</span><h2 id="devices-title">Dispositivos con tu código</h2>
+<p class="hint">Si ya no usas alguno o no lo reconoces, quítalo: dejará de ver y cambiar tu calendario.</p><ul class="device-list" id="devices" aria-labelledby="devices-title" aria-busy="true"></ul><p class="status" id="devices-status" role="status"></p>
+</section>
+<section class="panel" aria-labelledby="link-title"><span class="eyebrow">03 / Otro código</span><h2 id="link-title">Usar otro código</h2>
+<form id="link-form"><label for="link-code">¿Tienes el código de otro dispositivo?</label><div class="code-row"><input class="msg" id="link-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TV-XXXX-XXXX-XXXX" maxlength="24" required><button type="submit" class="ctl primary-dark">Usar este código</button></div><p class="hint">Este dispositivo pasará a mostrar las imágenes y mensajes de ese código. Lo de ahora sigue guardado en tu código actual: apúntalo si quieres recuperarlo.</p><p class="status" id="link-status" role="status"></p></form>
+</section>
+<section class="panel" aria-labelledby="a11y-title"><span class="eyebrow">04 / Accesibilidad</span><h2 id="a11y-title">Adaptar la lectura y el uso</h2>
+<p>Se aplica al calendario, a los ajustes y a esta página. Se guarda solo en este dispositivo.</p>
+<fieldset class="a11y-options"><legend class="sr">Opciones de accesibilidad</legend>
+<label class="a11y-option"><input type="checkbox" data-a11y="text"><span><strong>Texto más grande</strong><span class="hint">Aumenta el tamaño de las letras y los botones.</span></span></label>
+<label class="a11y-option"><input type="checkbox" data-a11y="contrast"><span><strong>Más contraste</strong><span class="hint">Textos y bordes más oscuros, enlaces subrayados y foco del teclado más visible.</span></span></label>
+<label class="a11y-option"><input type="checkbox" data-a11y="motion"><span><strong>Reducir el movimiento</strong><span class="hint">Quita animaciones y transiciones.</span></span></label>
+<label class="a11y-option"><input type="checkbox" data-a11y="readable"><span><strong>Letra más legible</strong><span class="hint">Tipografía más abierta y más espacio entre letras, palabras y líneas (útil con dislexia).</span></span></label>
+</fieldset>
+<p class="status" id="a11y-status" role="status"></p>
+</section>
+<section class="panel" aria-labelledby="delete-title"><span class="eyebrow">05 / Tus datos</span><h2 id="delete-title">Borrar mis datos</h2>
+<p class="hint">Borra de tu cuenta y de todos tus dispositivos las imágenes, mensajes y notas, y anula tu código. No se puede deshacer.</p><div class="code-row"><button type="button" class="ctl danger" id="delete-account">Borrar mis datos</button></div><p class="status" id="delete-status" role="status"></p>
+</section>
+</main>
+</body>
+</html>
