@@ -8,9 +8,21 @@ const CALENDARIO = "/calendario";
 const REDDERLABS = "https://redderlabs.com";
 
 const STEPS = [
-  ["01", "En seco, no se ve", "Una capa de tinta opaca esconde la ilustración del mes y su mensaje."],
-  ["02", "Con agua, se revela", "Un toque abre una mancha. Arrastra el dedo para descubrir más sin tocar los días."],
-  ["03", "Al secarse, vuelve", "La mancha se cierra sola, rápido o lento, como tú elijas. Los días se leen siempre."],
+  [
+    "01",
+    "En seco, no se ve",
+    "Una capa de tinta opaca esconde la ilustración del mes y su mensaje.",
+  ],
+  [
+    "02",
+    "Con agua, se revela",
+    "Un toque abre una mancha. Arrastra el dedo para descubrir más sin tocar los días.",
+  ],
+  [
+    "03",
+    "Al secarse, vuelve",
+    "La mancha se cierra sola, rápido o lento, como tú elijas. Los días se leen siempre.",
+  ],
 ];
 
 // Lo que hace el calendario completo, agrupado. Solo lo que ya existe.
@@ -19,17 +31,29 @@ const GROUPS = [
     id: "agenda",
     title: "Tu agenda",
     items: [
-      ["Notas en cada día", "Con hora, categoría y color. Márcalas como hechas, muévelas de día o deshaz un borrado."],
+      [
+        "Notas en cada día",
+        "Con hora, categoría y color. Márcalas como hechas, muévelas de día o deshaz un borrado.",
+      ],
       ["Notas que se repiten", "Cumpleaños cada año, clases cada semana, recibos cada mes."],
-      ["Próximos días y buscador", "Lo que viene en los próximos 30 días, con cuenta atrás, y todas tus notas a mano."],
+      [
+        "Próximos días y buscador",
+        "Lo que viene en los próximos 30 días, con cuenta atrás, y todas tus notas a mano.",
+      ],
     ],
   },
   {
     id: "calendario",
     title: "Tu calendario",
     items: [
-      ["Una imagen y un mensaje por mes", "Pon tus fotos y escribe lo que quieras que aparezca al mojarlas."],
-      ["Festivos de tu comunidad", "Calendario laboral oficial del BOE. Elige tu comunidad y ve solo los tuyos."],
+      [
+        "Una imagen y un mensaje por mes",
+        "Pon tus fotos y escribe lo que quieras que aparezca al mojarlas.",
+      ],
+      [
+        "Festivos de tu comunidad",
+        "Calendario laboral oficial del BOE. Elige tu comunidad y ve solo los tuyos.",
+      ],
       ["Imprime el mes", "La imagen, el calendario y la lista de notas, en papel o en PDF."],
     ],
   },
@@ -45,9 +69,15 @@ const GROUPS = [
 ];
 
 const PRIVACY = [
-  ["Sin correo ni contraseña", "Tus dispositivos se unen con un código. No pedimos nombre, correo ni teléfono."],
+  [
+    "Sin correo ni contraseña",
+    "Tus dispositivos se unen con un código. No pedimos nombre, correo ni teléfono.",
+  ],
   ["Sin publicidad ni perfiles", "Nada de anuncios. Tus notas solo sirven para que las veas tú."],
-  ["Tuyo para llevar o borrar", "Descarga una copia de todo o bórralo del servidor desde tu cuenta, cuando quieras."],
+  [
+    "Tuyo para llevar o borrar",
+    "Descarga una copia de todo o bórralo del servidor desde tu cuenta, cuando quieras.",
+  ],
 ];
 
 const INSTALL = [
