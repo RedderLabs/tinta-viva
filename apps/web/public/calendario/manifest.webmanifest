@@ -26,6 +26,19 @@
   ],
   "shortcuts": [
     {
+      "name": "Agenda",
+      "short_name": "Agenda",
+      "description": "Próximos días y buscar notas",
+      "url": "/calendario/agenda",
+      "icons": [
+        {
+          "src": "/calendario/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Ajustes",
       "short_name": "Ajustes",
       "description": "Imagen y mensaje de cada mes",
@@ -37,6 +50,22 @@
           "type": "image/png"
         }
       ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/calendario/screenshot-movil.png",
+      "sizes": "412x915",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "El calendario del mes con las notas marcadas en el móvil"
+    },
+    {
+      "src": "/calendario/screenshot-ancho.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "La imagen del mes y el calendario en el ordenador"
     }
   ]
 }

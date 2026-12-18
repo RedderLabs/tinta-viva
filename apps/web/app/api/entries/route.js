@@ -10,6 +10,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Deben coincidir con CATEGORIES en public/calendario/data.js.
 const CATEGORIES = ["personal", "trabajo", "familia", "salud", "ocio", "importante"];
+// Deben coincidir con REPEATS en public/calendario/agenda.js.
+const REPEATS = ["weekly", "monthly", "yearly"];
 
 /** "YYYY-MM-DD" de un día que existe, o null. */
 function parseDay(value) {
@@ -38,7 +40,8 @@ function parseEntry(raw) {
       : "";
   if (!deleted && !text) return null;
   const category = !deleted && CATEGORIES.includes(raw.category) ? raw.category : null;
-  return { id, day, time, text, category, deleted, updatedAt: parseStamp(raw.updatedAt) };
+  const repeat = !deleted && REPEATS.includes(raw.repeat) ? raw.repeat : null;
+  return { id, day, time, text, category, repeat, deleted, updatedAt: parseStamp(raw.updatedAt) };
 }
 
 const toEntry = (r) => ({
@@ -47,6 +50,7 @@ const toEntry = (r) => ({
   time: r.time,
   text: r.text,
   category: r.category,
+  repeat: r.repeat,
   deleted: r.deleted,
   updatedAt: Number(r.updated_at),
 });
@@ -63,7 +67,7 @@ export async function GET(request) {
   const now = Date.now();
   await ready();
   const rows = await sql`
-    SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, deleted, updated_at
+    SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, repeat, deleted, updated_at
     FROM tv_entries WHERE user_id = ${user.id} AND synced_at >= ${since}`;
   return json(
     { entries: rows.map(toEntry), cursor: now - CURSOR_OVERLAP },
@@ -96,14 +100,17 @@ export async function POST(request) {
   if (rows.length) {
     const col = (k) => rows.map((e) => e[k]);
     await sql`
-      INSERT INTO tv_entries (user_id, id, day, time, text, category, deleted, updated_at, synced_at)
-      SELECT ${user.id}::uuid, u.id, u.day, u.time, u.text, u.category, u.deleted, u.updated_at, ${Date.now()}
+      INSERT INTO tv_entries (user_id, id, day, time, text, category, repeat, deleted, updated_at, synced_at)
+      SELECT ${user.id}::uuid, u.id, u.day, u.time, u.text, u.category, u.repeat, u.deleted, u.updated_at,
+             ${Date.now()}
       FROM unnest(${col("id")}::uuid[], ${col("day")}::date[], ${col("time")}::text[], ${col("text")}::text[],
-                  ${col("category")}::text[], ${col("deleted")}::boolean[], ${col("updatedAt")}::bigint[])
-        AS u(id, day, time, text, category, deleted, updated_at)
+                  ${col("category")}::text[], ${col("repeat")}::text[], ${col("deleted")}::boolean[],
+                  ${col("updatedAt")}::bigint[])
+        AS u(id, day, time, text, category, repeat, deleted, updated_at)
       ON CONFLICT (user_id, id) DO UPDATE
         SET day = excluded.day, time = excluded.time, text = excluded.text, category = excluded.category,
-            deleted = excluded.deleted, updated_at = excluded.updated_at, synced_at = excluded.synced_at
+            repeat = excluded.repeat, deleted = excluded.deleted, updated_at = excluded.updated_at,
+            synced_at = excluded.synced_at
         WHERE excluded.updated_at > tv_entries.updated_at`;
   }
   return json({ saved: entries.map(({ id, updatedAt }) => ({ id, updatedAt })) });

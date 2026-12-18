@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Agenda · Tinta Viva</title>
+<meta name="theme-color" content="#f5f2e9">
+<link rel="manifest" href="/calendario/manifest.webmanifest">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/calendario/icon-512.png">
+<script src="/calendario/a11y.js"></script>
+<link rel="stylesheet" href="/calendario/app.css">
+<link rel="modulepreload" href="/calendario/data.js">
+<script type="module" src="/calendario/agenda.js"></script>
+</head>
+<body class="page-settings">
+<header class="hero hero-compact"><div class="wrap">
+<div class="mast"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2C13 9 6 14 6 21a10 10 0 0 0 20 0c0-7-7-12-10-19Z" stroke="currentColor" stroke-width="1.7"/><path d="M10 21c0 3 2 5 5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Tinta Viva
+<a class="mast-link" href="/calendario" aria-label="Volver al calendario">← Volver<span class="long-label"> al calendario</span></a></div>
+<h1>Agenda</h1><p class="lead">Lo que viene en los próximos días y todas tus notas, para buscarlas o llevártelas a otro calendario.</p>
+</div></header>
+<main class="wrap settings agenda-page">
+<section class="panel" aria-labelledby="agenda-heading"><span class="eyebrow" id="agenda-eyebrow">01 / Próximos días</span><h2 id="agenda-heading">Próximos 30 días</h2>
+<div class="agenda-filters" role="search">
+<label class="sr" for="agenda-q">Buscar en tus notas</label>
+<input type="search" id="agenda-q" placeholder="Buscar en tus notas" autocomplete="off" enterkeyhint="search">
+<label class="sr" for="agenda-cat">Categoría</label>
+<select id="agenda-cat"><option value="">Todas las categorías</option></select>
+</div>
+<ol class="agenda-days" id="agenda-results" aria-labelledby="agenda-heading" aria-busy="true"></ol>
+<p class="agenda-empty" id="agenda-empty" hidden></p>
+<p class="sr" id="agenda-count" role="status"></p>
+<p class="hint">Toca una nota o un festivo para abrir ese día en el calendario. Para añadir notas, toca un día del calendario.</p>
+</section>
+<div class="agenda-side">
+<section class="panel" aria-labelledby="ics-title"><span class="eyebrow">02 / Exportar</span><h2 id="ics-title">Llévatela a tu calendario</h2>
+<p>Descarga tus notas en un archivo <strong>.ics</strong> e impórtalo en Google Calendar (Configuración → Importar y exportar) o ábrelo en Calendario de Apple. Las que se repiten se exportan como eventos repetidos.</p>
+<div class="code-row"><button type="button" class="ctl primary-dark" id="agenda-ics" disabled>Descargar .ics</button></div>
+<p class="status" id="agenda-ics-note" role="status"></p>
+</section>
+<section class="panel" aria-labelledby="holidays-title"><span class="eyebrow">03 / Festivos</span><h2 id="holidays-title">Festivos de tu comunidad</h2>
+<p id="region-note"></p>
+<div class="code-row"><a class="ctl" href="/calendario/ajustes">Cambiar en ajustes</a></div>
+</section>
+</div>
+</main>
+</body>
+</html>

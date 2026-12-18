@@ -8,6 +8,15 @@ import {
   registerServiceWorker,
   syncText,
 } from "./data.js";
+import {
+  REGIONS,
+  REGION_STORAGE_KEY,
+  holidaysFor,
+  isOfficial,
+  officialNote,
+  savedRegion,
+} from "./festivos.js";
+import { REPEATS, repeatOf } from "./agenda-lib.js";
 
 ("use strict");
 const $ = (id) => document.getElementById(id),
@@ -236,77 +245,16 @@ const now = new Date(),
   weekdays = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 let yr = now.getFullYear(),
   mo = now.getMonth();
-// [mes (0-11), día, nombre, ámbito]. Ámbito: "Toda España" o las comunidades donde es festivo.
-// Fechas de referencia: cada año el BOE y las comunidades pueden trasladar alguno.
-const ESP = "Toda España";
-const fixed = [
-  [0, 1, "Año Nuevo", ESP],
-  [0, 6, "Epifanía del Señor (Reyes)", ESP],
-  [1, 28, "Día de Andalucía", "Andalucía"],
-  [2, 1, "Día de las Illes Balears", "Illes Balears"],
-  [3, 23, "Día de Aragón (San Jorge)", "Aragón"],
-  [3, 23, "Día de Castilla y León", "Castilla y León"],
-  [4, 1, "Fiesta del Trabajo", ESP],
-  [4, 2, "Día de la Comunidad de Madrid", "Comunidad de Madrid"],
-  [4, 17, "Día de las Letras Gallegas", "Galicia"],
-  [4, 30, "Día de Canarias", "Canarias"],
-  [4, 31, "Día de Castilla-La Mancha", "Castilla-La Mancha"],
-  [5, 9, "Día de la Región de Murcia", "Región de Murcia"],
-  [5, 9, "Día de La Rioja", "La Rioja"],
-  [5, 24, "San Juan", "Cataluña"],
-  [6, 25, "Santiago Apóstol · Día Nacional de Galicia", "Galicia"],
-  [7, 15, "Asunción de la Virgen", ESP],
-  [8, 8, "Día de Asturias", "Principado de Asturias"],
-  [8, 8, "Día de Extremadura", "Extremadura"],
-  [8, 11, "Diada Nacional de Cataluña", "Cataluña"],
-  [8, 15, "La Bien Aparecida", "Cantabria"],
-  [9, 9, "Día de la Comunitat Valenciana", "Comunitat Valenciana"],
-  [9, 12, "Fiesta Nacional de España", ESP],
-  [10, 1, "Todos los Santos", ESP],
-  [11, 6, "Día de la Constitución", ESP],
-  [11, 8, "Inmaculada Concepción", ESP],
-  [11, 25, "Navidad", ESP],
-  [11, 26, "San Esteban", "Cataluña"],
-];
-function pascua(y) {
-  const a = y % 19,
-    b = Math.floor(y / 100),
-    c = y % 100,
-    d = Math.floor(b / 4),
-    e = b % 4,
-    f = Math.floor((b + 8) / 25),
-    g = Math.floor((b - f + 1) / 3),
-    j = (19 * a + b - d - g + 15) % 30,
-    i = Math.floor(c / 4),
-    k = c % 4,
-    l = (32 + 2 * e + 2 * i - j - k) % 7,
-    m = Math.floor((a + 11 * j + 22 * l) / 451),
-    n = j + l - 7 * m + 114;
-  return date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
-}
 function date(y, m, d) {
   const v = new Date(0);
   v.setHours(12, 0, 0, 0);
   v.setFullYear(y, m, d);
   return v;
 }
-function holidays(y, m) {
-  const easter = pascua(y);
-  const movable = [
-    [-3, "Jueves Santo", "Todas las comunidades salvo Cataluña y la Comunitat Valenciana"],
-    [-2, "Viernes Santo", ESP],
-    [1, "Lunes de Pascua", "Cataluña, Comunitat Valenciana, Navarra y País Vasco"],
-  ].map(([off, name, scope]) => {
-    const d = date(y, easter.getMonth(), easter.getDate() + off);
-    return [d.getMonth(), d.getDate(), name, scope];
-  });
-  return [...fixed, ...movable].filter((x) => x[0] === m).sort((a, b) => a[1] - b[1]);
-}
+/** Festivos del mes que se ve, de toda España y de la comunidad elegida en ajustes (si hay). */
+const holidays = (y, m) => holidaysFor(y, m, savedRegion());
 const dayMap = (list) =>
-  list.reduce(
-    (map, [, d, name, scope]) => map.set(d, [...(map.get(d) || []), { name, scope }]),
-    new Map(),
-  );
+  list.reduce((map, h) => map.set(h.day, [...(map.get(h.day) || []), h]), new Map());
 const weekdayNames = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const pad = (n) => String(n).padStart(2, "0");
 /** "YYYY-MM-DD" de un día del mes que se está viendo. */
@@ -322,6 +270,8 @@ const dlg = $("dia"),
   textInput = $("entry-text");
 let openDay = null, // { d, iso }
   editing = null, // id de la nota que se está editando
+  editingStart = null, // día de inicio de esa nota (las repetidas empiezan otro día)
+  editingRepeat = null, // repetición que tenía al empezar a editarla
   confirming = null, // id de la nota con el borrado pendiente de confirmar
   confirmTimer = 0;
 
@@ -342,11 +292,33 @@ $("entry-cats").append(
     return label;
   }),
 );
+// Repetir: «Cada semana (los jueves)», «Cada mes (el día 24)», «Cada año (el 24 de diciembre)».
+const repeatSelect = $("entry-repeat");
+repeatSelect.append(
+  ...REPEATS.map((r) => {
+    const o = document.createElement("option");
+    o.value = r.id;
+    o.textContent = r.name;
+    return o;
+  }),
+);
+function labelRepeats(iso) {
+  const d = date(...iso.split("-").map((v, i) => Number(v) - (i === 1 ? 1 : 0)));
+  const detail = {
+    weekly: `los ${weekdayNames[d.getDay()]}`,
+    monthly: `el día ${d.getDate()}`,
+    yearly: `el ${d.getDate()} de ${months[d.getMonth()].toLowerCase()}`,
+  };
+  for (const o of repeatSelect.options)
+    if (o.value) o.textContent = `${repeatOf(o.value).name} (${detail[o.value]})`;
+}
+/** «Cada semana», «Cada mes» o «Cada año» (para notas repetidas). */
+const repeatText = (entry) => repeatOf(entry.repeat)?.name ?? "";
 const selectedCategory = () => form.elements.category.value || CATEGORIES[0].id;
 const setCategory = (id) => (form.elements.category.value = categoryOf(id).id);
 
 function resetForm() {
-  editing = null;
+  editing = editingStart = editingRepeat = null;
   form.reset();
   $("entry-form-title").textContent = "Nueva nota";
   $("entry-save").textContent = "Añadir nota";
@@ -380,6 +352,13 @@ function renderEntries() {
       li.style.setProperty("--cat", cat.color);
       chip.className = "agenda-chip";
       chip.textContent = cat.name;
+      if (entry.repeat) {
+        const rep = document.createElement("span");
+        rep.className = "agenda-chip agenda-repeat";
+        rep.textContent = `↻ ${repeatText(entry)}`;
+        rep.title = `Se repite: ${repeatText(entry).toLowerCase()}`;
+        chip.after(rep);
+      }
       text.className = "agenda-text";
       text.textContent = entry.text;
       tools.className = "agenda-tools";
@@ -388,6 +367,10 @@ function renderEntries() {
       edit.setAttribute("aria-label", `Editar nota: ${entry.text.slice(0, 40)}`);
       edit.addEventListener("click", () => {
         editing = entry.id;
+        editingStart = entry.day;
+        editingRepeat = entry.repeat;
+        labelRepeats(entry.repeat ? entry.day : openDay.iso);
+        repeatSelect.value = entry.repeat ?? "";
         timeInput.value = entry.time ?? "";
         textInput.value = entry.text;
         setCategory(entry.category);
@@ -405,7 +388,7 @@ function renderEntries() {
       // Dos pasos para no borrar por accidente: «Borrar» → «¿Seguro?». El estado sobrevive al repintado.
       if (confirming === entry.id) {
         del.dataset.confirm = "1";
-        del.textContent = "¿Seguro?";
+        del.textContent = entry.repeat ? "¿Borrar todas?" : "¿Seguro?";
       }
       del.addEventListener("click", async () => {
         if (confirming !== entry.id) {
@@ -425,7 +408,8 @@ function renderEntries() {
         await store.removeEntry(entry.id, entry.day);
         textInput.focus();
       });
-      tools.append(chip, edit, del);
+      tools.prepend(chip);
+      tools.append(edit, del);
       li.append(when, text, tools);
       return li;
     }),
@@ -438,19 +422,33 @@ function showDay(d, holidaysOfDay) {
   $("dia-weekday").textContent = weekdayNames[date(yr, mo, d).getDay()];
   $("dia-title").textContent = `${d} de ${months[mo].toLowerCase()} de ${yr}`;
   $("dia-holidays").hidden = !holidaysOfDay;
+  const region = savedRegion();
+  $("fiesta-note").textContent = [
+    isOfficial(yr)
+      ? `Calendario oficial del BOE para ${yr}.`
+      : "Fechas de referencia: cada año las comunidades pueden trasladar o cambiar algún festivo.",
+    region
+      ? `Se muestran los de toda España y ${REGIONS.find((r) => r.id === region).name} (cámbialo en Ajustes).`
+      : "Elige tu comunidad en Ajustes para ver solo sus festivos.",
+    officialNote(yr, region),
+    "Los festivos locales no aparecen.",
+  ]
+    .filter(Boolean)
+    .join(" ");
   $("fiesta-list").replaceChildren(
-    ...(holidaysOfDay ?? []).map(({ name, scope }) => {
+    ...(holidaysOfDay ?? []).map(({ name, scope, national }) => {
       const li = document.createElement("li"),
         b = document.createElement("strong"),
         s = document.createElement("span");
       b.textContent = name;
       s.textContent = scope;
-      s.className = scope === ESP ? "scope national" : "scope";
+      s.className = national ? "scope national" : "scope";
       li.append(b, s);
       return li;
     }),
   );
   resetForm();
+  labelRepeats(openDay.iso);
   renderEntries();
   dlg.showModal();
 }
@@ -465,21 +463,25 @@ form.addEventListener("submit", async (e) => {
   }
   const time = timeInput.value || null,
     category = selectedCategory(),
+    repeat = repeatSelect.value || null,
     id = editing,
-    { iso } = openDay;
+    // Una nota repetida conserva su día de inicio; si deja de repetirse, se queda en el día abierto.
+    iso = id && editingRepeat && repeat ? editingStart : openDay.iso,
+    [start, wasRepeat] = [editingStart, editingRepeat];
   // Se vacía ya (no al terminar de guardar) para no borrar lo que se empiece a escribir mientras tanto.
   resetForm();
   textInput.focus();
   try {
-    if (id) await store.updateEntry(id, iso, time, text, category);
-    else await store.addEntry(iso, time, text, category);
+    if (id) await store.updateEntry(id, iso, time, text, category, repeat);
+    else await store.addEntry(iso, time, text, category, repeat);
     renderEntries();
   } catch {
     if (!textInput.value) {
-      editing = id;
+      [editing, editingStart, editingRepeat] = [id, start, wasRepeat];
       if (id) $("entry-save").textContent = "Guardar cambios";
       timeInput.value = time ?? "";
       textInput.value = text;
+      repeatSelect.value = repeat ?? "";
       setCategory(category);
     }
     $("entry-error").textContent = "No se pudo guardar la nota. Inténtalo de nuevo.";
@@ -561,7 +563,7 @@ function renderCalendar() {
       if (names) {
         el.classList.add("holiday");
         // Solo festivo en alguna comunidad: se marca con un anillo en vez de relleno.
-        if (!names.some((n) => n.scope === ESP)) el.classList.add("regional");
+        if (!names.some((n) => n.national)) el.classList.add("regional");
       }
       el.addEventListener("click", () => showDay(d, names));
       if (today) {
@@ -600,8 +602,11 @@ function renderMessage() {
 }
 function move(step) {
   const d = date(yr, mo + step, 1);
-  yr = d.getFullYear();
-  mo = d.getMonth();
+  showMonth(d.getFullYear(), d.getMonth());
+}
+function showMonth(y, m) {
+  yr = y;
+  mo = m;
   dry();
   renderCalendar();
   renderImage();
@@ -630,8 +635,20 @@ window.addEventListener("keydown", (e) => {
 });
 
 // ?mes=1..12 abre directamente ese mes (lo usa la página de ajustes).
-const requested = Number(new URLSearchParams(location.search).get("mes"));
+const params = new URLSearchParams(location.search);
+const requested = Number(params.get("mes"));
 if (Number.isInteger(requested) && requested >= 1 && requested <= 12) mo = requested - 1;
+// ?dia=YYYY-MM-DD abre ese día con su agenda (lo usa la página de agenda).
+const requestedDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(params.get("dia") ?? "");
+if (requestedDay) {
+  const d = date(+requestedDay[1], +requestedDay[2] - 1, +requestedDay[3]);
+  [yr, mo] = [d.getFullYear(), d.getMonth()];
+}
+
+// La comunidad se cambia en ajustes (otra pestaña o al volver): se repintan los festivos.
+addEventListener("storage", (e) => {
+  if (e.key === REGION_STORAGE_KEY) renderCalendar();
+});
 
 store.onChange((state) => {
   renderImage();
@@ -651,6 +668,15 @@ renderMessage();
 paint();
 registerServiceWorker();
 store.load();
+if (requestedDay) {
+  const d = +requestedDay[3];
+  // Se quita de la dirección: al recargar no se vuelve a abrir.
+  const url = new URL(location.href);
+  url.searchParams.delete("dia");
+  url.searchParams.set("mes", mo + 1);
+  history.replaceState(null, "", url);
+  if (document.querySelector(`#dates [data-day="${d}"]`)) showDay(d, dayMap(holidays(yr, mo)).get(d));
+}
 if (!reduced.matches)
   demo = [
     [23, 29],

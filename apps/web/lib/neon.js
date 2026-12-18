@@ -66,6 +66,8 @@ const SCHEMA = [
   // Cuándo la recibió el servidor (ms): los dispositivos bajan solo lo recibido desde su última sincronización.
   `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS synced_at bigint NOT NULL DEFAULT 0`,
   `CREATE INDEX IF NOT EXISTS tv_entries_synced ON tv_entries(user_id, synced_at)`,
+  // Repetición de la nota: weekly, monthly, yearly o NULL (no se repite).
+  `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS repeat text`,
   // Contadores públicos y anónimos: personas que usan el calendario y que lo han instalado.
   `CREATE TABLE IF NOT EXISTS tv_stats (
      metric text PRIMARY KEY,

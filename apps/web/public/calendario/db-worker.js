@@ -23,7 +23,8 @@ const SCHEMA = `
     deleted    INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL,
     dirty      INTEGER NOT NULL DEFAULT 0,
-    category   TEXT
+    category   TEXT,
+    repeat     TEXT
   );
   CREATE INDEX IF NOT EXISTS entries_day ON entries(day);`;
 
@@ -32,6 +33,7 @@ function migrate() {
   db.exec(SCHEMA);
   const cols = db.selectValues("SELECT name FROM pragma_table_info('entries')");
   if (!cols.includes("category")) db.exec("ALTER TABLE entries ADD COLUMN category TEXT");
+  if (!cols.includes("repeat")) db.exec("ALTER TABLE entries ADD COLUMN repeat TEXT");
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -106,20 +108,21 @@ const ops = {
   // Agenda: notas por día ("YYYY-MM-DD"). Las borradas se conservan (deleted = 1) hasta subirlas.
   entries: () =>
     db.selectObjects(
-      "SELECT id, day, time, text, category, updated_at FROM entries WHERE NOT deleted ORDER BY day, time",
+      "SELECT id, day, time, text, category, repeat, updated_at FROM entries WHERE NOT deleted ORDER BY day, time",
     ),
   dirtyEntries: () =>
     db.selectObjects(
-      "SELECT id, day, time, text, category, deleted, updated_at FROM entries WHERE dirty LIMIT 100",
+      "SELECT id, day, time, text, category, repeat, deleted, updated_at FROM entries WHERE dirty LIMIT 100",
     ),
   hasDirtyEntries: () => !!db.selectValue("SELECT 1 FROM entries WHERE dirty LIMIT 1"),
   entryStamps: () => db.selectObjects("SELECT id, updated_at, dirty FROM entries"),
   putEntry: (e, dirty) =>
     db.exec(
-      `INSERT INTO entries (id, day, time, text, deleted, updated_at, dirty, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO entries (id, day, time, text, deleted, updated_at, dirty, category, repeat)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET day = excluded.day, time = excluded.time, text = excluded.text,
          deleted = excluded.deleted, updated_at = excluded.updated_at, dirty = excluded.dirty,
-         category = excluded.category`,
+         category = excluded.category, repeat = excluded.repeat`,
       {
         bind: [
           e.id,
@@ -130,6 +133,7 @@ const ops = {
           e.updatedAt,
           dirty,
           e.deleted ? null : (e.category ?? null),
+          e.deleted ? null : (e.repeat ?? null),
         ],
       },
     ),

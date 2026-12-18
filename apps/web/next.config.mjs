@@ -67,6 +67,7 @@ const nextConfig = {
       { source: "/calendario/ajustes", destination: "/calendario/ajustes.html" },
       { source: "/calendario/cuenta", destination: "/calendario/cuenta.html" },
       { source: "/calendario/privacidad", destination: "/calendario/privacidad.html" },
+      { source: "/calendario/agenda", destination: "/calendario/agenda.html" },
     ];
   },
   async headers() {

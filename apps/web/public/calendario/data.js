@@ -1,4 +1,6 @@
 // Tinta Viva — datos compartidos del calendario y de la página de ajustes.
+import { occursOn, repeatOf } from "./agenda-lib.js";
+
 export const months = [
   "Enero",
   "Febrero",
@@ -195,6 +197,18 @@ async function migrateLegacy(local, rows) {
   } catch {}
 }
 
+/** Formatea un código mientras se escribe: "tvabcd ef" → "TV-ABCD-EF". Los guiones y el
+ *  prefijo TV se ponen solos (también al pegar el código con o sin ellos). */
+export function formatCode(input) {
+  let raw = String(input ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (raw === "T" || raw === "TV") return raw; // empezando a escribir el prefijo
+  if (raw.startsWith("TV")) raw = raw.slice(2);
+  const body = raw.slice(0, 12);
+  return body ? `TV-${body.match(/.{1,4}/g).join("-")}` : "";
+}
+
 // ---- Copia de seguridad (exportar / importar) ----
 const MAX_IMAGE = 4 * 1024 * 1024; // igual que /api/months/[month]/image
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -263,7 +277,8 @@ export function parseBackup(data) {
     const time = e?.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time) ? e.time : null;
     const updatedAt = stampOf(e?.updatedAt);
     if (!UUID.test(id) || !validDay(e.day) || !text || !updatedAt) continue;
-    entries.push({ id, day: e.day, time, text, category: categoryOf(e.category).id, updatedAt });
+    const repeat = repeatOf(e.repeat)?.id ?? null;
+    entries.push({ id, day: e.day, time, text, category: categoryOf(e.category).id, repeat, updatedAt });
   }
   return { months, entries };
 }
@@ -280,7 +295,8 @@ export function createStore() {
     pendingEntries: false, // notas de la agenda sin subir
     syncing: false,
     months: Array.from({ length: 12 }, empty),
-    entries: new Map(), // "YYYY-MM-DD" → [{ id, day, time, text, updatedAt }]
+    entries: new Map(), // "YYYY-MM-DD" → [{ id, day, time, text, category, repeat, updatedAt }] (sin repetir)
+    recurring: [], // notas que se repiten (cada semana, mes o año)
   };
   const urls = new Map(); // mes → { url, stamp }
   const listeners = new Set();
@@ -299,17 +315,19 @@ export function createStore() {
       };
     state.pending = rows.filter((r) => r.image_dirty || r.message_dirty).length;
     state.entries = new Map();
+    state.recurring = [];
     for (const e of await local("entries")) {
-      const list = state.entries.get(e.day) ?? [];
-      list.push({
+      const entry = {
         id: e.id,
         day: e.day,
         time: e.time,
         text: e.text,
         category: categoryOf(e.category).id,
+        repeat: repeatOf(e.repeat)?.id ?? null,
         updatedAt: e.updated_at,
-      });
-      state.entries.set(e.day, list);
+      };
+      if (entry.repeat) state.recurring.push(entry);
+      else state.entries.set(e.day, [...(state.entries.get(e.day) ?? []), entry]);
     }
     state.pendingEntries = await local("hasDirtyEntries");
     for (let m = 0; m < 12; m++) {
@@ -475,6 +493,7 @@ export function createStore() {
           time: e.time,
           text: e.text,
           category: e.category,
+          repeat: e.repeat ?? null,
           deleted: !!e.deleted,
           updatedAt: e.updated_at,
         })),
@@ -606,6 +625,7 @@ export function createStore() {
       time: e.time,
       text: e.text,
       category: e.category,
+      repeat: e.repeat ?? null,
       updatedAt: e.updated_at,
     }));
     return { app: "tinta-viva", version: 1, exportedAt: new Date().toISOString(), months, entries };
@@ -670,26 +690,32 @@ export function createStore() {
     devices: async () => (await api("GET", "/session/devices"))?.devices ?? null,
     /** Quita otro dispositivo del código; devuelve la lista actualizada. */
     removeDevice: async (id) => (await api("DELETE", "/session/devices", { id }))?.devices ?? null,
-    /** Notas de un día ("YYYY-MM-DD"), ordenadas: primero las de todo el día y luego por hora. */
+    /** Notas de un día ("YYYY-MM-DD"), también las que se repiten ese día.
+     *  Ordenadas: primero las de todo el día y luego por hora. */
     entriesFor: (day) =>
-      [...(state.entries.get(day) ?? [])].sort(
+      [...(state.entries.get(day) ?? []), ...state.recurring.filter((e) => occursOn(e, day))].sort(
         (a, b) => (a.time ?? "").localeCompare(b.time ?? "") || a.updatedAt - b.updatedAt,
       ),
-    addEntry: (day, time, text, category) =>
+    /** Todas las notas (las repetidas una vez, con su día de inicio). */
+    allEntries: () => [...[...state.entries.values()].flat(), ...state.recurring],
+    /** Nota nueva. `day` es el día de inicio si se repite. */
+    addEntry: (day, time, text, category, repeat = null) =>
       saveEntry({
         id: crypto.randomUUID(),
         day,
         time: time || null,
         text: text.trim().slice(0, MAX_ENTRY),
         category: categoryOf(category).id,
+        repeat: repeatOf(repeat)?.id ?? null,
       }),
-    updateEntry: (id, day, time, text, category) =>
+    updateEntry: (id, day, time, text, category, repeat = null) =>
       saveEntry({
         id,
         day,
         time: time || null,
         text: text.trim().slice(0, MAX_ENTRY),
         category: categoryOf(category).id,
+        repeat: repeatOf(repeat)?.id ?? null,
       }),
     removeEntry: (id, day) => saveEntry({ id, day, time: null, text: null, deleted: true }),
   };

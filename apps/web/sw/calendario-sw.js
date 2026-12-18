@@ -6,6 +6,7 @@
 const CACHE = "tinta-viva-calendario-__VERSION__";
 const PAGES = [
   "/calendario",
+  "/calendario/agenda",
   "/calendario/ajustes",
   "/calendario/cuenta",
   "/calendario/privacidad",
@@ -14,6 +15,9 @@ const PRECACHE = [
   ...PAGES,
   "/calendario/app.css",
   "/calendario/data.js",
+  "/calendario/festivos.js",
+  "/calendario/agenda-lib.js",
+  "/calendario/agenda.js",
   "/calendario/calendario.js",
   "/calendario/tour.js",
   "/calendario/stats.js",

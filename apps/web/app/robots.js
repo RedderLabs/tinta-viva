@@ -5,7 +5,7 @@ export default function robots() {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/calendario/ajustes", "/calendario/cuenta"],
+      disallow: ["/api/", "/calendario/agenda", "/calendario/ajustes", "/calendario/cuenta"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

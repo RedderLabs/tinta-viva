@@ -1,4 +1,4 @@
-import { createStore, errorText, registerServiceWorker, syncText } from "./data.js";
+import { createStore, errorText, formatCode, registerServiceWorker, syncText } from "./data.js";
 
 // Página de cuenta: código de sincronización, dispositivos vinculados y borrado de datos.
 const $ = (id) => document.getElementById(id);
@@ -216,6 +216,23 @@ $("delete-account").addEventListener("click", async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+// El código se escribe sin guiones: se añaden solos y el cursor se queda donde estaba.
+$("link-code").addEventListener("input", (e) => {
+  const input = e.target;
+  const before = input.value;
+  const next = formatCode(before);
+  if (next === before) return;
+  // Cuántas letras o números había antes del cursor (sin contar guiones ni el prefijo TV).
+  const typed = before.slice(0, input.selectionStart ?? before.length).toUpperCase();
+  const hasPrefix = /^[^A-Z0-9]*T[^A-Z0-9]*V/.test(before.toUpperCase());
+  let count =
+    typed.replace(/[^A-Z0-9]/g, "").length + (hasPrefix || !next.startsWith("TV") ? 0 : 2);
+  let caret = 0;
+  while (caret < next.length && count > 0) if (/[A-Z0-9]/.test(next[caret++])) count--;
+  input.value = next;
+  input.setSelectionRange(caret, caret);
 });
 
 $("link-form").addEventListener("submit", async (e) => {

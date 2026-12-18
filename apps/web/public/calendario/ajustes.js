@@ -9,6 +9,7 @@ import {
   sample,
   syncText,
 } from "./data.js";
+import { REGIONS, saveRegion, savedRegion } from "./festivos.js";
 
 const $ = (id) => document.getElementById(id);
 const store = createStore();
@@ -168,3 +169,22 @@ const stopWaiting = () => {
 };
 store.load().catch(stopWaiting);
 setTimeout(stopWaiting, 8000);
+
+// ---- Comunidad autónoma (solo este dispositivo): qué festivos regionales se marcan ----
+const regionSelect = $("region");
+regionSelect.append(
+  ...REGIONS.map((r) => {
+    const o = document.createElement("option");
+    o.value = r.id;
+    o.textContent = r.name;
+    return o;
+  }),
+);
+regionSelect.value = savedRegion() ?? "";
+regionSelect.addEventListener("change", () => {
+  saveRegion(regionSelect.value);
+  const name = REGIONS.find((r) => r.id === regionSelect.value)?.name;
+  $("region-status").textContent = name
+    ? `Listo: el calendario marca los festivos de toda España y de ${name}.`
+    : "Listo: el calendario marca los festivos de todas las comunidades.";
+});

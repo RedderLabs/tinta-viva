@@ -88,6 +88,7 @@ test("lee notas válidas y descarta las que no lo son", () => {
     time: "18:30",
     text: "Cena",
     category: "familia",
+    repeat: null,
     updatedAt: 1700000000000,
   });
 });
@@ -109,4 +110,19 @@ test("las marcas de tiempo futuras se recortan a ahora", () => {
     base({ entries: [{ id: ID, day: "2026-01-01", text: "x", updatedAt: Date.now() + 1e10 }] }),
   );
   assert.ok(entries[0].updatedAt <= Date.now());
+});
+
+test("conserva la repetición válida de una nota y descarta la desconocida", () => {
+  const { entries } = parseBackup(
+    base({
+      entries: [
+        { id: ID, day: "1990-05-03", text: "Cumple", repeat: "yearly", updatedAt: 5 },
+        { id: ID.replace("3f", "4f"), day: "2026-01-01", text: "x", repeat: "daily", updatedAt: 5 },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    entries.map((e) => e.repeat),
+    ["yearly", null],
+  );
 });
