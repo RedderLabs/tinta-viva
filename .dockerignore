@@ -8,3 +8,4 @@
 apps/web/public/calendario/vendor
 dist
 *.log
+apps/web/public/calendario-sw.js

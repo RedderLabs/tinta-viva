@@ -63,12 +63,21 @@ const SCHEMA = [
    )`,
   // Categoría (color) de la nota: personal, trabajo, familia, salud, ocio o importante.
   `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS category text`,
+  // Cuándo la recibió el servidor (ms): los dispositivos bajan solo lo recibido desde su última sincronización.
+  `ALTER TABLE tv_entries ADD COLUMN IF NOT EXISTS synced_at bigint NOT NULL DEFAULT 0`,
+  `CREATE INDEX IF NOT EXISTS tv_entries_synced ON tv_entries(user_id, synced_at)`,
   // Contadores públicos y anónimos: personas que usan el calendario y que lo han instalado.
   `CREATE TABLE IF NOT EXISTS tv_stats (
      metric text PRIMARY KEY,
      value  bigint NOT NULL DEFAULT 0
    )`,
   `INSERT INTO tv_stats (metric) VALUES ('users'), ('installs') ON CONFLICT DO NOTHING`,
+  // Límite de intentos (crear sesión, probar códigos…). key = HMAC de «tipo:IP», nunca la IP.
+  `CREATE TABLE IF NOT EXISTS tv_rate (
+     key      text PRIMARY KEY,
+     count    integer NOT NULL,
+     reset_at timestamptz NOT NULL
+   )`,
 ];
 
 /** Crea las tablas si no existen (una vez por proceso). */

@@ -1,6 +1,7 @@
 import { DM_Sans, Familjen_Grotesk } from "next/font/google";
 import "@tinta-viva/tokens/tokens.css";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const body = DM_Sans({
   subsets: ["latin"],
@@ -16,6 +17,8 @@ const head = Familjen_Grotesk({
 });
 
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "/" },
   title: "Tinta Viva — Calendario de bolsillo",
   description:
     "Un calendario de bolsillo con tinta hidrocrómica simulada: una gota de agua descubre la ilustración del mes.",

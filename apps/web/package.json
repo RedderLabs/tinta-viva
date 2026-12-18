@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "vendor": "node scripts/copy-sqlite.mjs",
-    "dev": "node scripts/copy-sqlite.mjs && next dev",
-    "build": "node scripts/copy-sqlite.mjs && next build",
-    "start": "next start"
+    "vendor": "node scripts/prepare-calendario.mjs",
+    "dev": "node scripts/prepare-calendario.mjs && next dev",
+    "build": "node scripts/prepare-calendario.mjs && next build",
+    "start": "next start",
+    "test": "node --import ./test/resolve.mjs --test test/"
   },
   "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/familjen-grotesk": "^5.3.1",
     "@neondatabase/serverless": "^1.2.2",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@tinta-viva/ink": "workspace:*",

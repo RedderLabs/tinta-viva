@@ -42,7 +42,11 @@
 </fieldset>
 <p class="status" id="a11y-status" role="status"></p>
 </section>
-<section class="panel" aria-labelledby="delete-title"><span class="eyebrow">05 / Tus datos</span><h2 id="delete-title">Borrar mis datos</h2>
+<section class="panel" aria-labelledby="backup-title"><span class="eyebrow">05 / Copia</span><h2 id="backup-title">Exportar e importar</h2>
+<p class="hint">Descarga en un archivo tus imágenes, mensajes y notas, o trae los de una copia. Al importar no se pierde nada: de cada mes y de cada nota se queda la versión más reciente.</p><div class="code-row"><button type="button" class="ctl" id="export">Descargar copia</button><button type="button" class="ctl" id="import">Importar copia</button><input type="file" id="import-file" hidden accept="application/json,.json"></div><p class="status" id="backup-status" role="status"></p>
+<p class="hint"><a href="/calendario/privacidad">Qué datos se guardan y dónde</a></p>
+</section>
+<section class="panel" aria-labelledby="delete-title"><span class="eyebrow">06 / Tus datos</span><h2 id="delete-title">Borrar mis datos</h2>
 <p class="hint">Borra de tu cuenta y de todos tus dispositivos las imágenes, mensajes y notas, y anula tu código. No se puede deshacer.</p><div class="code-row"><button type="button" class="ctl danger" id="delete-account">Borrar mis datos</button></div><p class="status" id="delete-status" role="status"></p>
 </section>
 </main>

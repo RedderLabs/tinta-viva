@@ -18,7 +18,7 @@ export async function POST(request) {
   if (!sameOrigin(request)) return error(403, "Origen no permitido");
   const existing = await currentUser(request);
   if (existing) return json({ ...(await profile(existing)), created: false });
-  if (rateLimited(`new:${clientIp(request)}`, 20, 60 * 60 * 1000))
+  if (await rateLimited(`new:${clientIp(request)}`, 20, 60 * 60 * 1000))
     return error(429, "Demasiados intentos. Prueba más tarde.");
   await dropStaleSession(request); // p. ej. la de un dispositivo que se quitó desde otro
   const user = await createUser();

@@ -51,15 +51,24 @@ const toEntry = (r) => ({
   updatedAt: Number(r.updated_at),
 });
 
-/** Todas las notas del usuario (también las borradas, para propagar el borrado). */
+// Margen del cursor: una nota guardada justo mientras se leía no se pierde (se repite, sin efecto).
+const CURSOR_OVERLAP = 60 * 1000;
+
+/** Notas del usuario (también las borradas, para propagar el borrado).
+ *  Con ?since=<cursor> solo las recibidas después; la respuesta trae el cursor siguiente. */
 export async function GET(request) {
   const user = await currentUser(request);
   if (!user) return error(401, "Sin sesión");
+  const since = Math.max(0, Number(request.nextUrl.searchParams.get("since")) || 0);
+  const now = Date.now();
   await ready();
   const rows = await sql`
     SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, deleted, updated_at
-    FROM tv_entries WHERE user_id = ${user.id}`;
-  return json({ entries: rows.map(toEntry) }, { headers: { "Cache-Control": "no-store" } });
+    FROM tv_entries WHERE user_id = ${user.id} AND synced_at >= ${since}`;
+  return json(
+    { entries: rows.map(toEntry), cursor: now - CURSOR_OVERLAP },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 /** Sube cambios: { entries: [{ id, day, time, text, category, deleted, updatedAt }] }. Gana el más reciente. */
@@ -78,13 +87,24 @@ export async function POST(request) {
     await sql`SELECT count(*)::int AS n FROM tv_entries WHERE user_id = ${user.id} AND NOT deleted`;
   if (n + entries.filter((e) => !e.deleted).length > MAX_ENTRIES)
     return error(413, "Has llegado al máximo de notas. Borra alguna para añadir más.");
+  // Una sola consulta para todo el envío. Si una nota viene repetida, vale la más reciente
+  // (ON CONFLICT no puede tocar la misma fila dos veces en una consulta).
+  const latest = new Map();
   for (const e of entries)
+    if (!latest.has(e.id) || e.updatedAt > latest.get(e.id).updatedAt) latest.set(e.id, e);
+  const rows = [...latest.values()];
+  if (rows.length) {
+    const col = (k) => rows.map((e) => e[k]);
     await sql`
-      INSERT INTO tv_entries (user_id, id, day, time, text, category, deleted, updated_at)
-      VALUES (${user.id}, ${e.id}, ${e.day}, ${e.time}, ${e.text}, ${e.category}, ${e.deleted}, ${e.updatedAt})
+      INSERT INTO tv_entries (user_id, id, day, time, text, category, deleted, updated_at, synced_at)
+      SELECT ${user.id}::uuid, u.id, u.day, u.time, u.text, u.category, u.deleted, u.updated_at, ${Date.now()}
+      FROM unnest(${col("id")}::uuid[], ${col("day")}::date[], ${col("time")}::text[], ${col("text")}::text[],
+                  ${col("category")}::text[], ${col("deleted")}::boolean[], ${col("updatedAt")}::bigint[])
+        AS u(id, day, time, text, category, deleted, updated_at)
       ON CONFLICT (user_id, id) DO UPDATE
         SET day = excluded.day, time = excluded.time, text = excluded.text, category = excluded.category,
-            deleted = excluded.deleted, updated_at = excluded.updated_at
+            deleted = excluded.deleted, updated_at = excluded.updated_at, synced_at = excluded.synced_at
         WHERE excluded.updated_at > tv_entries.updated_at`;
+  }
   return json({ saved: entries.map(({ id, updatedAt }) => ({ id, updatedAt })) });
 }

@@ -15,7 +15,7 @@ import {
 /** Vincula este dispositivo a un código existente. */
 export async function POST(request) {
   if (!sameOrigin(request)) return error(403, "Origen no permitido");
-  if (rateLimited(`link:${clientIp(request)}`, 10, 15 * 60 * 1000))
+  if (await rateLimited(`link:${clientIp(request)}`, 10, 15 * 60 * 1000))
     return error(429, "Demasiados intentos. Espera unos minutos.");
   const body = await request.json().catch(() => ({}));
   const code = normalizeCode(body.code);

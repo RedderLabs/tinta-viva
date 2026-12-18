@@ -33,7 +33,7 @@ export async function POST(request) {
   const metric = body?.metric;
   if (!METRICS.includes(metric)) return error(400, "Métrica desconocida");
   // Un navegador real suma como mucho una vez por métrica: esto solo frena a quien lo fuerce.
-  if (rateLimited(`stat:${metric}:${clientIp(request)}`, 5, 24 * 60 * 60 * 1000))
+  if (await rateLimited(`stat:${metric}:${clientIp(request)}`, 5, 24 * 60 * 60 * 1000))
     return json({ ok: true, counted: false });
   await ready();
   await sql`UPDATE tv_stats SET value = value + 1 WHERE metric = ${metric}`;

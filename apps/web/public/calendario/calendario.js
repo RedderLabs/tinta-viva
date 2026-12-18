@@ -18,7 +18,13 @@ const $ = (id) => document.getElementById(id),
   h = canvas.height;
 const moisture = new Float32Array(w * h),
   pixels = ctx.createImageData(w, h),
-  reduced = matchMedia("(prefers-reduced-motion: reduce)"),
+  motionQuery = matchMedia("(prefers-reduced-motion: reduce)"),
+  // Sin animación si lo pide el sistema o la opción «Reducir el movimiento» de la cuenta (a11y.js).
+  reduced = {
+    get matches() {
+      return motionQuery.matches || document.documentElement.classList.contains("a11y-motion");
+    },
+  },
   rates = { fast: 0.37, normal: 0.18, slow: 0.083 };
 let frame = 0,
   last = 0,
@@ -220,7 +226,12 @@ $("speed").addEventListener("change", () => {
   } catch {}
   if (reduced.matches && wet) armSteady();
 });
-reduced.addEventListener("change", () => dry());
+motionQuery.addEventListener("change", () => dry());
+// La opción de accesibilidad puede cambiar desde otra pestaña (a11y.js cambia la clase de <html>).
+let motionClass = reduced.matches;
+new MutationObserver(() => {
+  if (reduced.matches !== motionClass) (motionClass = reduced.matches), dry();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 const now = new Date(),
   weekdays = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 let yr = now.getFullYear(),

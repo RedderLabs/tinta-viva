@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Privacidad · Tinta Viva</title>
+<meta name="description" content="Qué datos guarda el calendario Tinta Viva, dónde y cómo borrarlos.">
+<meta name="theme-color" content="#f5f2e9">
+<link rel="manifest" href="/calendario/manifest.webmanifest">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/calendario/icon-512.png">
+<script src="/calendario/a11y.js"></script>
+<link rel="stylesheet" href="/calendario/app.css">
+<script type="module" src="/calendario/privacidad.js"></script>
+</head>
+<body class="page-settings">
+<header class="hero hero-compact"><div class="wrap">
+<div class="mast"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2C13 9 6 14 6 21a10 10 0 0 0 20 0c0-7-7-12-10-19Z" stroke="currentColor" stroke-width="1.7"/><path d="M10 21c0 3 2 5 5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Tinta Viva
+<a class="mast-link" id="back" href="/calendario" aria-label="Volver al calendario">← Volver<span class="long-label" id="back-label"> al calendario</span></a></div>
+<h1>Privacidad</h1><p class="lead">Qué guarda el calendario, dónde lo guarda y cómo borrarlo. Sin publicidad, sin perfiles y sin cuentas con correo.</p>
+</div></header>
+<main class="wrap settings account privacy">
+<section class="panel" aria-labelledby="p-device"><span class="eyebrow">01 / En tu dispositivo</span><h2 id="p-device">Lo que se queda en tu dispositivo</h2>
+<ul>
+<li><strong>Tus imágenes, mensajes y notas</strong>, en una base de datos dentro del navegador. Así el calendario funciona sin conexión.</li>
+<li><strong>Tu código de sincronización</strong>, para volver a entrar si se pierde la sesión.</li>
+<li><strong>Preferencias</strong>: velocidad de secado, opciones de accesibilidad, si ya viste el tour y si este navegador ya se sumó a los contadores. No salen del dispositivo.</li>
+</ul>
+<p>Se borra todo al desvincular el dispositivo o al borrar los datos del sitio en el navegador.</p>
+</section>
+<section class="panel" aria-labelledby="p-server"><span class="eyebrow">02 / En el servidor</span><h2 id="p-server">Lo que se copia a tu cuenta</h2>
+<p>Para sincronizar tus dispositivos, una copia se guarda en una base de datos PostgreSQL alojada en Neon, en servidores de Londres (Reino Unido, región eu-west-2 de AWS):</p>
+<ul>
+<li><strong>Imágenes y mensajes</strong> de cada mes, y <strong>notas de la agenda</strong> con su fecha, hora y categoría.</li>
+<li><strong>Tu código de sincronización</strong> y un identificador interno aleatorio. No pedimos nombre, correo ni teléfono.</li>
+<li><strong>Dispositivos vinculados</strong>: un nombre aproximado sacado del navegador («Chrome en Android»), cuándo se añadió y la última vez que se usó (como mucho cada hora).</li>
+</ul>
+<p>Las sesiones sin uso durante 180 días caducan y se borran.</p>
+</section>
+<section class="panel" aria-labelledby="p-cookie"><span class="eyebrow">03 / Cookie</span><h2 id="p-cookie">Una sola cookie</h2>
+<p><code>tv_session</code> identifica tu dispositivo ante el servidor para sincronizar. Es técnica y necesaria: no sirve para publicidad ni para seguirte por otros sitios, no la puede leer JavaScript y dura como máximo 400 días. En el servidor solo se guarda un resumen cifrado (hash), no la cookie.</p>
+</section>
+<section class="panel" aria-labelledby="p-stats"><span class="eyebrow">04 / Contadores</span><h2 id="p-stats">Contadores anónimos</h2>
+<p>La portada muestra cuántas personas usan el calendario y cuántas lo han instalado. Cada navegador suma una vez y solo se guarda el total, sin IP ni identificador.</p>
+<p>Para frenar abusos, el servidor cuenta los intentos por dirección IP (por ejemplo, al probar códigos). No guarda la IP: solo un resumen cifrado (HMAC) y el número de intentos, que se borran al terminar el plazo, como mucho a las 24 horas.</p>
+</section>
+<section class="panel" aria-labelledby="p-third"><span class="eyebrow">05 / Terceros</span><h2 id="p-third">Servicios que intervienen</h2>
+<ul>
+<li><strong>Cloudflare</strong> entrega la web y la protege; ve tu IP como cualquier red de distribución.</li>
+<li><strong>Neon</strong> aloja la base de datos de respaldo.</li>
+</ul>
+<p>Las tipografías se sirven desde este mismo sitio: no se piden a Google ni a otros servidores. No hay analítica, anuncios ni píxeles de seguimiento.</p>
+</section>
+<section class="panel" aria-labelledby="p-rights"><span class="eyebrow">06 / Tus datos</span><h2 id="p-rights">Llevártelos o borrarlos</h2>
+<p>Desde <a href="/calendario/cuenta">tu cuenta</a> puedes descargar una copia de tus imágenes, mensajes y notas, quitar dispositivos, cambiar el código o borrar todos tus datos del servidor y de tus dispositivos. El borrado es inmediato; el código anulado se conserva un tiempo para que tus otros dispositivos sepan que ya no vale.</p>
+<p>Tinta Viva es un proyecto de <a href="https://redderlabs.com" rel="noopener">RedderLabs</a>.</p>
+</section>
+</main>
+</body>
+</html>

@@ -14,7 +14,7 @@ export async function POST(request) {
   if (!sameOrigin(request)) return error(403, "Origen no permitido");
   const user = await currentUser(request);
   if (!user) return error(401, "Sin sesión");
-  if (rateLimited(`code:${clientIp(request)}`, 5, 60 * 60 * 1000))
+  if (await rateLimited(`code:${clientIp(request)}`, 5, 60 * 60 * 1000))
     return error(429, "Has cambiado el código muchas veces. Prueba más tarde.");
   const next = await rotateCode(user);
   if (!next) return error(401, "Sin sesión");

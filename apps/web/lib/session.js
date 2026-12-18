@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ready, sql } from "./neon";
 
@@ -233,10 +233,11 @@ export function sameOrigin(request) {
 export const json = (data, init) => NextResponse.json(data, init);
 export const error = (status, message) => NextResponse.json({ error: message }, { status });
 
-/** Límite simple en memoria: n intentos por clave y ventana. */
+/** Límite en memoria (si la base de datos falla). Borra las claves caducadas de vez en cuando. */
 const buckets = (globalThis.__tintaVivaRate ??= new Map());
-export function rateLimited(key, max, windowMs) {
+function memoryLimited(key, max, windowMs) {
   const now = Date.now();
+  if (buckets.size > 1000) for (const [k, b] of buckets) if (now > b.reset) buckets.delete(k);
   const b = buckets.get(key);
   if (!b || now > b.reset) {
     buckets.set(key, { count: 1, reset: now + windowMs });
@@ -244,6 +245,41 @@ export function rateLimited(key, max, windowMs) {
   }
   b.count++;
   return b.count > max;
+}
+
+// La clave lleva la IP: en la base de datos se guarda solo un HMAC (no la IP) y se borra al caducar.
+const rateKey = (key) =>
+  createHmac("sha256", process.env.RATE_LIMIT_SECRET || process.env.DATABASE_URL || "tinta-viva")
+    .update(key)
+    .digest("hex");
+
+/** Borra contadores caducados (como mucho una vez por hora y proceso). */
+function purgeRate() {
+  const last = globalThis.__tintaVivaRatePurge ?? 0;
+  if (Date.now() - last < HOUR) return;
+  globalThis.__tintaVivaRatePurge = Date.now();
+  sql`DELETE FROM tv_rate WHERE reset_at < now()`.catch(() => {
+    globalThis.__tintaVivaRatePurge = last;
+  });
+}
+
+/** n intentos por clave y ventana. Se guarda en Neon: no se pierde al desplegar
+ *  y vale para todas las instancias. Si Neon falla, se cuenta en memoria. */
+export async function rateLimited(key, max, windowMs) {
+  try {
+    await ready();
+    const [row] = await sql`
+      INSERT INTO tv_rate (key, count, reset_at)
+      VALUES (${rateKey(key)}, 1, now() + make_interval(secs => ${windowMs / 1000}))
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN tv_rate.reset_at < now() THEN 1 ELSE tv_rate.count + 1 END,
+        reset_at = CASE WHEN tv_rate.reset_at < now() THEN excluded.reset_at ELSE tv_rate.reset_at END
+      RETURNING count`;
+    purgeRate();
+    return row.count > max;
+  } catch {
+    return memoryLimited(key, max, windowMs);
+  }
 }
 
 export const clientIp = (request) =>

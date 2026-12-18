@@ -10,3 +10,4 @@ data/
 !.env.example
 apps/web/public/calendario/vendor/
 .coolify.env
+apps/web/public/calendario-sw.js

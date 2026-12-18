@@ -87,7 +87,8 @@ export default function Home() {
               Prototipo digital de calendario hidrocrómico ·{" "}
               <a href={REDDERLABS} target="_blank" rel="noopener">
                 RedderLabs
-              </a>
+              </a>{" "}
+              · <a href="/calendario/privacidad">Privacidad</a>
             </span>
             <nav className="connect" aria-label="Conectar con RedderLabs">
               <span className="connect-label">Conectar</span>

@@ -241,6 +241,54 @@ $("link-form").addEventListener("submit", async (e) => {
   }
 });
 
+// ---- Copia de seguridad ----
+$("export").addEventListener("click", async () => {
+  const note = $("backup-status");
+  const btn = $("export");
+  btn.disabled = true;
+  note.textContent = "Preparando la copia…";
+  try {
+    const data = await store.exportData();
+    const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `tinta-viva-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const images = data.months.filter((m) => m.image).length;
+    note.textContent = `Copia descargada: ${images} ${images === 1 ? "imagen" : "imágenes"} y ${data.entries.length} ${data.entries.length === 1 ? "nota" : "notas"}.`;
+  } catch {
+    note.textContent = "No se pudo preparar la copia. Recarga la página e inténtalo de nuevo.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("import").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", async (e) => {
+  const input = e.target;
+  const file = input.files?.[0];
+  input.value = ""; // permite volver a elegir el mismo archivo
+  if (!file) return;
+  const note = $("backup-status");
+  note.textContent = "Importando…";
+  try {
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      throw new Error("Este archivo no es una copia de Tinta Viva.");
+    }
+    const { months, entries } = await store.importData(data);
+    note.textContent =
+      months || entries
+        ? `Importado: ${months} ${months === 1 ? "mes" : "meses"} y ${entries} ${entries === 1 ? "nota" : "notas"}. Se sincronizarán con tu código.`
+        : "No había nada nuevo: lo de este dispositivo es igual o más reciente.";
+  } catch (err) {
+    note.textContent = err?.message || "No se pudo importar la copia.";
+  }
+});
+
 // ---- Accesibilidad (solo este dispositivo; la aplica a11y.js en todas las páginas) ----
 const A11Y_LABELS = {
   text: "Texto más grande",
@@ -254,7 +302,8 @@ for (const input of document.querySelectorAll("[data-a11y]")) {
   input.checked = Boolean(prefs[option]);
   input.addEventListener("change", () => {
     window.tvA11y?.set(option, input.checked);
-    $("a11y-status").textContent = `${A11Y_LABELS[option]}: ${input.checked ? "activado" : "desactivado"}.`;
+    $("a11y-status").textContent =
+      `${A11Y_LABELS[option]}: ${input.checked ? "activado" : "desactivado"}.`;
   });
 }
 

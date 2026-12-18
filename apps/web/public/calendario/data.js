@@ -195,6 +195,79 @@ async function migrateLegacy(local, rows) {
   } catch {}
 }
 
+// ---- Copia de seguridad (exportar / importar) ----
+const MAX_IMAGE = 4 * 1024 * 1024; // igual que /api/months/[month]/image
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function toBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Tipo real de la imagen según sus primeros bytes, o null. */
+function imageType(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  const ascii = (from, to) => String.fromCharCode(...b.subarray(from, to));
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+/** Marca de tiempo válida (ms), nunca en el futuro; 0 si no vale. */
+const stampOf = (v) =>
+  Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(Math.round(Number(v)), Date.now()) : 0;
+
+function validDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return (
+    +m[1] >= 1900 && +m[1] <= 2200 && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]
+  );
+}
+
+/** Comprueba un archivo exportado y lo normaliza. Lo que no sea válido se ignora. */
+export function parseBackup(data) {
+  if (!data || data.app !== "tinta-viva" || data.version !== 1)
+    throw new HttpError(0, "Este archivo no es una copia de Tinta Viva.");
+  const months = [];
+  for (const m of Array.isArray(data.months) ? data.months : []) {
+    const month = Number(m?.month);
+    if (!Number.isInteger(month) || month < 1 || month > 12) continue;
+    const message =
+      typeof m.message === "string" && m.message.trim() ? m.message.slice(0, MAX_MESSAGE) : null;
+    let image = null;
+    if (m.image) {
+      try {
+        const bin = atob(String(m.image.data));
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        const type = imageType(bytes);
+        if (type && bytes.length <= MAX_IMAGE) image = { bytes, type };
+      } catch {}
+    }
+    months.push({
+      month,
+      message,
+      messageUpdatedAt: stampOf(m.messageUpdatedAt),
+      image,
+      // Si la imagen venía pero no es válida, no se toca la del dispositivo.
+      imageUpdatedAt: m.image && !image ? 0 : stampOf(m.imageUpdatedAt),
+    });
+  }
+  const entries = [];
+  for (const e of Array.isArray(data.entries) ? data.entries : []) {
+    const id = String(e?.id ?? "").toLowerCase();
+    const text = typeof e?.text === "string" ? e.text.trim().slice(0, MAX_ENTRY) : "";
+    const time = e?.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time) ? e.time : null;
+    const updatedAt = stampOf(e?.updatedAt);
+    if (!UUID.test(id) || !validDay(e.day) || !text || !updatedAt) continue;
+    entries.push({ id, day: e.day, time, text, category: categoryOf(e.category).id, updatedAt });
+  }
+  return { months, entries };
+}
+
 export function createStore() {
   const local = openLocalDb();
   const empty = () => ({ hasImage: false, imageUpdatedAt: 0, message: null, messageUpdatedAt: 0 });
@@ -409,13 +482,20 @@ export function createStore() {
       if (!done) return;
       for (const e of dirty) await local("markEntryClean", e.id, e.updated_at);
     }
-    const remote = await api("GET", "/entries");
+    // Solo lo que el servidor recibió desde la última vez (el cursor se borra con «reset»).
+    const since = Number(await local("getMeta", "entriesCursor")) || 0;
+    const remote = await api("GET", `/entries${since ? `?since=${since}` : ""}`);
     if (!remote) return;
     const known = new Map((await local("entryStamps")).map((e) => [e.id, e]));
+    let skipped = false;
     for (const e of remote.entries) {
       const l = known.get(e.id);
-      if (e.updatedAt > (l?.updated_at ?? 0) && !l?.dirty) await local("putEntry", e, 0);
+      if (e.updatedAt <= (l?.updated_at ?? 0)) continue;
+      if (l?.dirty)
+        skipped = true; // cambiada aquí mientras tanto: se vuelve a mirar la próxima vez
+      else await local("putEntry", e, 0);
     }
+    if (remote.cursor && !skipped) await local("setMeta", "entriesCursor", String(remote.cursor));
   }
 
   async function saveEntry(entry) {
@@ -507,10 +587,74 @@ export function createStore() {
     emit();
   }
 
+  /** Copia de imágenes, mensajes y notas de este dispositivo en un objeto JSON. */
+  async function exportData() {
+    const months = [];
+    for (const r of await local("rows")) {
+      const img = r.has_image ? await local("image", r.month) : null;
+      months.push({
+        month: r.month,
+        message: r.message,
+        messageUpdatedAt: r.message_updated_at,
+        image: img ? { type: img.type, data: toBase64(img.bytes) } : null,
+        imageUpdatedAt: r.image_updated_at,
+      });
+    }
+    const entries = (await local("entries")).map((e) => ({
+      id: e.id,
+      day: e.day,
+      time: e.time,
+      text: e.text,
+      category: e.category,
+      updatedAt: e.updated_at,
+    }));
+    return { app: "tinta-viva", version: 1, exportedAt: new Date().toISOString(), months, entries };
+  }
+
+  /** Añade los datos de una copia. Gana lo más reciente: no se pisa nada cambiado después.
+   *  Devuelve cuántos meses y notas se han traído. */
+  async function importData(data) {
+    const file = parseBackup(data);
+    const rows = new Map((await local("rows")).map((r) => [r.month, r]));
+    let months = 0;
+    for (const m of file.months) {
+      const l = rows.get(m.month);
+      let changed = false;
+      if (m.messageUpdatedAt > (l?.message_updated_at ?? 0)) {
+        await local("setMessage", m.month, m.message, m.messageUpdatedAt, 1);
+        changed = true;
+      }
+      if (m.imageUpdatedAt > (l?.image_updated_at ?? 0)) {
+        await local(
+          "setImage",
+          m.month,
+          m.image?.bytes ?? null,
+          m.image?.type ?? null,
+          m.imageUpdatedAt,
+          1,
+        );
+        changed = true;
+      }
+      if (changed) months++;
+    }
+    const known = new Map((await local("entryStamps")).map((e) => [e.id, e.updated_at]));
+    let entries = 0;
+    for (const e of file.entries)
+      if (e.updatedAt > (known.get(e.id) ?? 0)) {
+        await local("putEntry", e, 1);
+        entries++;
+      }
+    await refresh();
+    sync();
+    return { months, entries };
+  }
+
   return {
     unlink,
     rotateCode,
     deleteAccount,
+    exportData,
+    importData,
     state,
     load,
     sync,

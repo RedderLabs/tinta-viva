@@ -7,7 +7,8 @@
     "dev": "pnpm --filter @tinta-viva/web dev",
     "build": "pnpm --filter @tinta-viva/web build",
     "start": "pnpm --filter @tinta-viva/web start",
-    "format": "prettier --write \"apps/web/{app,components}/**/*.{js,jsx,css}\" \"packages/**/*.{css,js}\""
+    "format": "prettier --write \"apps/web/{app,components}/**/*.{js,jsx,css}\" \"packages/**/*.{css,js}\"",
+    "test": "pnpm --filter @tinta-viva/web test"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

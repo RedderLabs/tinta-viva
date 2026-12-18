@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Familjen+Grotesk:wght@400;500;600;700&display=swap");
+@import url("./vendor/fonts/fonts.css");
 :root {
   --blue: #2337c6;
   --hero: #2337c6;
@@ -1044,3 +1044,8 @@ html.a11y-readable body{letter-spacing:.03em;word-spacing:.12em;line-height:1.6}
 }
 /* Cuenta: las secciones de una misma fila con la misma altura, sin huecos */
 .account{align-items:stretch}
+/* ---- Privacidad ---- */
+.privacy .panel ul{margin:10px 0;padding-left:1.1rem;font-size:.83rem;color:var(--muted)}
+.privacy .panel li+li{margin-top:6px}
+.privacy .panel strong{color:var(--text)}
+.privacy .panel p+p{margin-top:8px}
