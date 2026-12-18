@@ -29,7 +29,7 @@ const STEPS = [
     text: "Toca cualquier día para ver sus festivos y apuntar notas con hora y categoría. Los días con notas muestran el color de su categoría.",
   },
   {
-    target: ".mast-link",
+    target: 'a[href="/calendario/ajustes"]',
     title: "Ajustes",
     text: "Aquí cambias las imágenes y los mensajes ocultos de cada mes y gestionas la sincronización. Puedes repetir este tour cuando quieras desde «Ayuda».",
   },
@@ -48,9 +48,11 @@ function build() {
   root.innerHTML = `
     <div class="tour-spot" aria-hidden="true"></div>
     <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text">
-      <p class="tour-step" id="tour-step"></p>
-      <h2 id="tour-title"></h2>
-      <p id="tour-text"></p>
+      <div aria-live="polite" aria-atomic="true">
+        <p class="tour-step" id="tour-step"></p>
+        <h2 id="tour-title"></h2>
+        <p id="tour-text"></p>
+      </div>
       <div class="tour-dots" aria-hidden="true">${STEPS.map(() => "<span></span>").join("")}</div>
       <div class="tour-actions">
         <button type="button" class="tour-skip" data-act="skip">Saltar</button>

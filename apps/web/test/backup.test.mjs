@@ -89,6 +89,7 @@ test("lee notas válidas y descarta las que no lo son", () => {
     text: "Cena",
     category: "familia",
     repeat: null,
+    done: false,
     updatedAt: 1700000000000,
   });
 });

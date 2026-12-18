@@ -32,7 +32,15 @@
 <div class="code-row"><label class="sr" for="region">Comunidad autónoma</label><select class="msg region-select" id="region"><option value="">Todas las comunidades</option></select></div>
 <p class="status" id="region-status" role="status"></p>
 </section>
-<section class="panel"><span class="eyebrow">04 / Descubre</span><h2>Cómo funciona la tinta</h2><p>En seco es opaca. Al mojarla se vuelve transparente y, al secarse, vuelve a cubrir la imagen. La cuadrícula de días queda siempre fuera de la tinta.</p><p>Tus imágenes se guardan en una base SQLite dentro de este dispositivo, así que el calendario funciona sin conexión. Cuando hay red, se copian a tu cuenta para sincronizarlas. <a href="/calendario/privacidad">Qué datos se guardan y dónde</a>.</p></section>
+<section class="panel" aria-labelledby="cats-title"><span class="eyebrow">04 / Categorías</span><h2 id="cats-title">Tus categorías</h2>
+<p>Ponles el nombre y el color que quieras. Se guardan en este dispositivo.</p>
+<form id="cats-form" class="cats-form" novalidate>
+<div id="cats-list" class="cats-list"></div>
+<div class="code-row"><button type="submit" class="ctl primary-dark">Guardar categorías</button><button type="button" class="ctl" id="cats-reset">Volver a las de siempre</button></div>
+</form>
+<p class="status" id="cats-status" role="status"></p>
+</section>
+<section class="panel"><span class="eyebrow">05 / Descubre</span><h2>Cómo funciona la tinta</h2><p>En seco es opaca. Al mojarla se vuelve transparente y, al secarse, vuelve a cubrir la imagen. La cuadrícula de días queda siempre fuera de la tinta.</p><p>Tus imágenes se guardan en una base SQLite dentro de este dispositivo, así que el calendario funciona sin conexión. Cuando hay red, se copian a tu cuenta para sincronizarlas. <a href="/calendario/privacidad">Qué datos se guardan y dónde</a>.</p></section>
 </main>
 </body>
 </html>

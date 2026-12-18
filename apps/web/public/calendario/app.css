@@ -1093,3 +1093,117 @@ html.a11y-readable body{letter-spacing:.03em;word-spacing:.12em;line-height:1.6}
 .agenda-skel .skeleton-line{width:5ch}
 .agenda-skel .agenda-skel-text{width:min(32ch,100%)}
 .agenda-skel-day{width:14ch;height:.8em;margin-bottom:8px}
+
+/* ---- Notas hechas, deshacer, mover, compartir ---- */
+.agenda-item.done .agenda-text,.agenda-row.done .agenda-row-text{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--muted,#525a70)}
+.agenda-done{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;font-size:.86rem;font-weight:600;color:#2637a8;border-radius:8px;cursor:pointer}
+.agenda-done input{width:18px;height:18px;margin:0;accent-color:#2637bd;cursor:pointer}
+.agenda-done:hover{background:#e6e8ff}
+.agenda-notes-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.agenda-notes-head h3{margin:0}
+.agenda-share{appearance:none;border:1px solid #767a8c;background:transparent;font:inherit;font-size:.86rem;font-weight:600;color:#2637a8;min-height:40px;padding:0 12px;border-radius:999px;cursor:pointer}
+.agenda-share:hover{background:#e6e8ff}
+.agenda-toast{display:none;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:8px 8px 8px 14px;border-radius:12px;background:#161a35;color:#fff;font-size:.9rem}
+.agenda-toast.show{display:flex}
+.agenda-toast button{appearance:none;border:0;background:#f5df7e;color:#161a35;font:inherit;font-weight:700;min-height:40px;padding:0 14px;border-radius:8px;cursor:pointer}
+.agenda-toast button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.agenda input[type="date"]{font:inherit;font-size:1rem;color:#1c2033;background:#fff;border:1px solid #767a8c;border-radius:10px;min-height:44px;padding:0 10px;color-scheme:light}
+.agenda-countdown{text-transform:none;letter-spacing:.02em;font-weight:600}
+.agenda-import-text{margin-top:18px}
+
+/* ---- Categorías en ajustes ---- */
+.cats-list{display:grid;gap:8px;margin:12px 0}
+.cat-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,9rem);gap:8px;align-items:center}
+.cat-row .cat-dot{width:14px;height:14px;border-radius:50%}
+.cat-row .msg{min-width:0}
+
+/* ---- Accesibilidad (revisión 18-12) ---- */
+/* Foco visible con contraste suficiente sobre fondos claros (antes ámbar, 2,5:1) */
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline-color:#2639c5}
+.file-label:focus-within,.tile-pick:focus-within{outline-color:#2639c5}
+/* Bordes de los campos con 3:1 o más */
+.msg,.tile-msg,.region-select,.agenda-page .agenda-filters input,.agenda-page .agenda-filters select{border-color:#6b6e80}
+.agenda input[type="time"],.agenda textarea,.agenda-clear,.agenda-cat,.agenda select,.agenda .ctl{border-color:#767a8c}
+html.a11y-contrast .msg,html.a11y-contrast .agenda input,html.a11y-contrast .agenda textarea,html.a11y-contrast .agenda select,html.a11y-contrast .agenda-cat,html.a11y-contrast .agenda-clear{border-color:#161a35}
+/* Error de la nota: siempre en el árbol para que se anuncie */
+.agenda-error:empty{display:block;margin:0;min-height:0}
+/* Categoría elegida: no solo por el color */
+.agenda-cat:has(input:checked)::after{content:"✓";font-weight:700;margin-left:2px}
+/* «Secado» visible también en móvil estrecho */
+@media (max-width:440px){.page-calendar .controls label{font-size:.7rem}}
+
+/* ---- Imprimir el mes ---- */
+.print-notes{display:none}
+@media print{
+  @page{margin:14mm}
+  html,body,.page-calendar,.page-calendar .hero{background:#fff !important;color:#000 !important}
+  .mast,.lead,.controls,.update-notice,.tour,.tour-card,dialog,#reveal,.dry-prompt,.mask,.info,.sync-note,.prev,.next{display:none !important}
+  .monthbar{grid-template-columns:1fr !important}
+  .page-calendar .hero,.page-calendar .hero>.wrap,.page-calendar .workspace,.page-calendar .workspace>div,.page-calendar .stage{display:block !important;height:auto !important;min-height:0 !important;max-width:none !important;width:100% !important;margin:0 !important;padding:0 !important;container-type:normal !important;position:static !important}
+  .page-calendar h1{position:static !important;width:auto !important;height:auto !important;clip-path:none !important;margin:0 0 4mm !important;font-size:16pt !important}
+  .page-calendar .stage .card,.card{box-shadow:none !important;border:1px solid #999 !important;width:100% !important;height:auto !important;aspect-ratio:85.6/54 !important;grid-template-columns:40% 60% !important;grid-template-rows:none !important;break-inside:avoid}
+  .page-calendar .window{border-right:1px solid #999 !important;border-bottom:0 !important}
+  .print-notes{display:block;margin-top:8mm;font:11pt/1.4 var(--body,system-ui);color:#000}
+  .print-notes h2{font:700 15pt var(--head,system-ui);margin:0 0 4mm;text-transform:capitalize}
+  .print-notes ol{list-style:none;margin:0;padding:0;columns:2;column-gap:10mm}
+  .print-notes>ol>li{break-inside:avoid;margin:0 0 3mm}
+  .print-notes strong{text-transform:capitalize}
+  .print-notes ul{margin:1mm 0 0;padding-left:5mm}
+}
+
+/* ---- Modo oscuro (Cuenta → Accesibilidad) ---- */
+html.a11y-dark{color-scheme:dark}
+html.a11y-dark .page-calendar,html.a11y-dark .page-settings{--bg:#14172a;--panel:#1d2136;--card:#1f2339;--text:#eceaf3;--muted:#b4b9cc;--line:#3a4060;--blue:#a3adff;--ink:#2a2f4a;--paper:#1d2136;background:#14172a;color:#eceaf3;color-scheme:dark}
+html.a11y-dark .page-calendar .hero,html.a11y-dark .page-settings .hero{background:#14172a;color:#eceaf3;border-bottom-color:#3a4060}
+html.a11y-dark .page-calendar .mast,html.a11y-dark .page-settings .mast{color:#a3adff}
+html.a11y-dark .page-calendar .mast::after,html.a11y-dark .page-settings .mast::after{background:#3a4060}
+html.a11y-dark .page-calendar .lead,html.a11y-dark .page-settings .hero .lead,html.a11y-dark .page-calendar .controls label{color:#b4b9cc}
+html.a11y-dark .page-calendar .card{background:#1f2339;color:#eceaf3;border-color:#3a4060;box-shadow:0 18px 40px #0008}
+html.a11y-dark .window,html.a11y-dark .page-calendar .window{border-color:#3a4060}
+html.a11y-dark .year,html.a11y-dark .week,html.a11y-dark .weekend{color:#b4b9cc}
+html.a11y-dark .week{border-bottom-color:#3a4060}
+html.a11y-dark .prev,html.a11y-dark .next{color:#a3adff}
+html.a11y-dark .prev:hover,html.a11y-dark .next:hover,html.a11y-dark button.day:not(.holiday):hover{background:#2c3256}
+html.a11y-dark .today{outline-color:#a3adff}
+html.a11y-dark .holiday.regional,html.a11y-dark button.day.holiday.regional{color:#ff9a85}
+html.a11y-dark .holiday.regional:hover{background:#3a2420}
+html.a11y-dark .day-dots i{box-shadow:0 0 0 1.5px #1f2339}
+html.a11y-dark .page-calendar .hero .ctl:not(.primary),html.a11y-dark .page-calendar .controls select{color:#eceaf3;border-color:#5a6080;background:#1f2339}
+html.a11y-dark .page-calendar .hero .ctl:not(.primary):hover,html.a11y-dark .page-calendar .controls select:hover{background:#2c3256}
+html.a11y-dark .page-calendar .ctl.primary,html.a11y-dark .ctl.primary-dark{background:#a3adff;border-color:#a3adff;color:#10142e}
+html.a11y-dark .page-settings .panel{background:#1d2136;border-color:#3a4060;border-top-color:#a3adff}
+html.a11y-dark .ctl,html.a11y-dark .file-label{color:#eceaf3;background:#262b44;border-color:#5a6080}
+html.a11y-dark .ctl.danger{color:#ff9a85;border-color:#a3554a}
+html.a11y-dark .msg,html.a11y-dark .tile-msg,html.a11y-dark .region-select,html.a11y-dark .agenda-page .agenda-filters input,html.a11y-dark .agenda-page .agenda-filters select{background:#262b44;color:#eceaf3;border-color:#7c829c}
+html.a11y-dark .fiesta{background:#1d2136;color:#eceaf3;box-shadow:0 24px 60px #000a}
+html.a11y-dark .fiesta-close button,html.a11y-dark .fiesta-kicker,html.a11y-dark .fiesta-list .scope,html.a11y-dark .fiesta-note,html.a11y-dark .agenda-form-title,html.a11y-dark .agenda-when.allday,html.a11y-dark .agenda-count,html.a11y-dark .agenda-empty{color:#b4b9cc}
+html.a11y-dark .fiesta-list .scope.national,html.a11y-dark .agenda-when{color:#a3adff}
+html.a11y-dark .fiesta-list li,html.a11y-dark .agenda-item{background:#262b44;border-color:#3a4060}
+html.a11y-dark .agenda-item.editing{background:#2c3256;border-color:#6c76d8}
+html.a11y-dark .agenda-notes h3{color:#eceaf3}
+html.a11y-dark .agenda-form{border-top-color:#3a4060}
+html.a11y-dark .agenda-empty{border-color:#4a5070}
+html.a11y-dark .agenda input[type="time"],html.a11y-dark .agenda input[type="date"],html.a11y-dark .agenda textarea,html.a11y-dark .agenda select,html.a11y-dark .agenda .ctl{background:#262b44;color:#eceaf3;border-color:#7c829c;color-scheme:dark}
+html.a11y-dark .agenda .ctl.primary{background:#f5df7e;color:#161a35;border-color:#f5df7e}
+html.a11y-dark .agenda-tools button,html.a11y-dark .agenda-clear,html.a11y-dark .agenda-share,html.a11y-dark .agenda-done{color:#a3adff}
+html.a11y-dark .agenda-tools button.danger{color:#ff9a85}
+html.a11y-dark .agenda-tools button:hover,html.a11y-dark .agenda-clear:hover,html.a11y-dark .agenda-share:hover,html.a11y-dark .agenda-done:hover,html.a11y-dark .fiesta-close button:hover{background:#2c3256}
+html.a11y-dark .agenda-tools button.danger:hover{background:#3a2420}
+html.a11y-dark .agenda-cat{background:#262b44;color:#eceaf3;border-color:#7c829c}
+html.a11y-dark .agenda-cat:has(input:checked){background:color-mix(in srgb,var(--cat) 30%,#262b44);color:#fff}
+html.a11y-dark .agenda-chip,html.a11y-dark .agenda-page .agenda-when{color:#eceaf3}
+html.a11y-dark .agenda-chip{background:color-mix(in srgb,var(--cat) 35%,#262b44)}
+html.a11y-dark .agenda-toast{background:#eceaf3;color:#14172a}
+html.a11y-dark .agenda-toast button:focus-visible{outline-color:#14172a}
+html.a11y-dark .agenda-page .agenda-row-btn{background:#262b44;border-color:#3a4060;color:#eceaf3}
+html.a11y-dark .agenda-page .agenda-row-btn:hover{background:#2c3256}
+html.a11y-dark .agenda-page .holiday-row .agenda-row-btn{background:#33232a}
+html.a11y-dark .agenda-page .holiday-row .agenda-when{color:#ff9a85}
+html.a11y-dark .agenda-page .agenda-row-meta,html.a11y-dark .agenda-page .agenda-day h3{color:#b4b9cc}
+html.a11y-dark .tour-card,html.a11y-dark .tour-btn{background:#1d2136;color:#eceaf3;border-color:#3a4060}
+html.a11y-dark .skeleton{background:#2c3256 !important}
+html.a11y-dark .skeleton::after{background:linear-gradient(90deg,transparent,#ffffff1a,transparent)}
+html.a11y-dark button:focus-visible,html.a11y-dark select:focus-visible,html.a11y-dark input:focus-visible,html.a11y-dark textarea:focus-visible,html.a11y-dark a:focus-visible,html.a11y-dark .file-label:focus-within{outline-color:#a3adff}
+html.a11y-dark a{color:#a3adff}
+html.a11y-dark .page-calendar .mast-link,html.a11y-dark .page-settings .mast-link{color:#a3adff}
+.agenda-repeat-row[hidden],.agenda-toast[hidden]{display:none}

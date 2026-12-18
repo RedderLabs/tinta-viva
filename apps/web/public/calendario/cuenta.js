@@ -312,6 +312,7 @@ const A11Y_LABELS = {
   contrast: "Más contraste",
   motion: "Reducir el movimiento",
   readable: "Letra más legible",
+  dark: "Modo oscuro",
 };
 const prefs = window.tvA11y?.get() ?? {};
 for (const input of document.querySelectorAll("[data-a11y]")) {

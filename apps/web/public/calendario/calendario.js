@@ -272,8 +272,9 @@ let openDay = null, // { d, iso }
   editing = null, // id de la nota que se está editando
   editingStart = null, // día de inicio de esa nota (las repetidas empiezan otro día)
   editingRepeat = null, // repetición que tenía al empezar a editarla
-  confirming = null, // id de la nota con el borrado pendiente de confirmar
-  confirmTimer = 0;
+  undo = null, // nota recién borrada (para «Deshacer»)
+  toastTimer = 0;
+const dateInput = $("entry-date");
 
 // Selector de categoría: una muestra de color por categoría (radio).
 $("entry-cats").append(
@@ -320,6 +321,7 @@ const setCategory = (id) => (form.elements.category.value = categoryOf(id).id);
 function resetForm() {
   editing = editingStart = editingRepeat = null;
   form.reset();
+  $("entry-date-row").hidden = true;
   $("entry-form-title").textContent = "Nueva nota";
   $("entry-save").textContent = "Añadir nota";
   $("entry-cancel").hidden = true;
@@ -343,7 +345,8 @@ function renderEntries() {
         tools = document.createElement("div"),
         edit = document.createElement("button"),
         del = document.createElement("button");
-      li.className = "agenda-item" + (entry.id === editing ? " editing" : "");
+      li.className =
+        "agenda-item" + (entry.id === editing ? " editing" : "") + (entry.done ? " done" : "");
       li.dataset.id = entry.id;
       when.className = "agenda-when" + (entry.time ? "" : " allday");
       when.textContent = entry.time ?? "Todo el día";
@@ -369,6 +372,9 @@ function renderEntries() {
         editing = entry.id;
         editingStart = entry.day;
         editingRepeat = entry.repeat;
+        // Cambiar el día mueve la nota (las repetidas: su día de inicio).
+        dateInput.value = entry.day;
+        $("entry-date-row").hidden = false;
         labelRepeats(entry.repeat ? entry.day : openDay.iso);
         repeatSelect.value = entry.repeat ?? "";
         timeInput.value = entry.time ?? "";
@@ -385,36 +391,73 @@ function renderEntries() {
       del.textContent = "Borrar";
       del.className = "danger";
       del.setAttribute("aria-label", `Borrar nota: ${entry.text.slice(0, 40)}`);
-      // Dos pasos para no borrar por accidente: «Borrar» → «¿Seguro?». El estado sobrevive al repintado.
-      if (confirming === entry.id) {
-        del.dataset.confirm = "1";
-        del.textContent = entry.repeat ? "¿Borrar todas?" : "¿Seguro?";
-      }
+      // Se borra al momento y se puede deshacer durante unos segundos.
       del.addEventListener("click", async () => {
-        if (confirming !== entry.id) {
-          confirming = entry.id;
-          clearTimeout(confirmTimer);
-          confirmTimer = setTimeout(() => {
-            confirming = null;
-            renderEntries();
-          }, 3000);
-          renderEntries();
-          $("dia-entries").querySelector(`[data-id="${entry.id}"] .danger`)?.focus();
-          return;
-        }
-        confirming = null;
-        clearTimeout(confirmTimer);
         if (editing === entry.id) resetForm();
         await store.removeEntry(entry.id, entry.day);
-        textInput.focus();
+        toast(entry.repeat ? "Nota borrada (todas las repeticiones)." : "Nota borrada.", entry);
+        $("dia-undo").focus();
       });
       tools.prepend(chip);
+      if (!entry.repeat) {
+        // Hecha: se tacha. Las repetidas no (cada repetición sería otra tarea).
+        const done = document.createElement("label"),
+          box = document.createElement("input");
+        done.className = "agenda-done";
+        box.type = "checkbox";
+        box.checked = entry.done;
+        box.setAttribute("aria-label", `Hecha: ${entry.text.slice(0, 40)}`);
+        box.addEventListener("change", () => store.setDone(entry.id, box.checked));
+        done.append(box, "Hecha");
+        tools.prepend(done);
+      }
       tools.append(edit, del);
       li.append(when, text, tools);
       return li;
     }),
   );
 }
+
+/** Aviso dentro del modal («Nota borrada» con «Deshacer», «Nota movida…»). Vacío lo quita. */
+function toast(text, removed = null) {
+  clearTimeout(toastTimer);
+  undo = removed;
+  $("dia-toast-text").textContent = text;
+  $("dia-undo").hidden = !removed;
+  $("dia-toast").classList.toggle("show", !!text);
+  if (text) toastTimer = setTimeout(() => toast(""), removed ? 8000 : 4000);
+}
+$("dia-undo").addEventListener("click", async () => {
+  const entry = undo;
+  toast("");
+  if (!entry) return;
+  await store.restoreEntry(entry);
+  renderEntries();
+  textInput.focus();
+});
+
+/** Texto de un día con sus festivos y notas, para compartir. */
+function dayText(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const lines = [`${weekdayNames[date(y, m - 1, d).getDay()]}, ${d} de ${months[m - 1].toLowerCase()} de ${y}`];
+  for (const h of holidays(y, m - 1).filter((h) => h.day === d)) lines.push(`Festivo: ${h.name} (${h.scope})`);
+  for (const e of store.entriesFor(iso))
+    lines.push(`${e.done ? "✓ " : ""}${e.time ?? "Todo el día"} · ${e.text}`);
+  return lines.join("\n");
+}
+$("dia-share").addEventListener("click", async () => {
+  if (!openDay) return;
+  const text = dayText(openDay.iso);
+  try {
+    if (navigator.share) await navigator.share({ title: "Tinta Viva", text });
+    else {
+      await navigator.clipboard.writeText(text);
+      toast("Copiado: pégalo donde quieras.");
+    }
+  } catch (e) {
+    if (e?.name !== "AbortError") toast("No se pudo compartir.");
+  }
+});
 
 /** Abre el modal de un día con sus festivos y su agenda. */
 function showDay(d, holidaysOfDay) {
@@ -458,6 +501,7 @@ form.addEventListener("submit", async (e) => {
   const text = textInput.value.trim();
   if (!text) {
     $("entry-error").textContent = "Escribe algo en la nota.";
+    textInput.setAttribute("aria-invalid", "true");
     textInput.focus();
     return;
   }
@@ -465,8 +509,14 @@ form.addEventListener("submit", async (e) => {
     category = selectedCategory(),
     repeat = repeatSelect.value || null,
     id = editing,
-    // Una nota repetida conserva su día de inicio; si deja de repetirse, se queda en el día abierto.
-    iso = id && editingRepeat && repeat ? editingStart : openDay.iso,
+    // Al editar se puede cambiar el día (mover). Una repetida que deja de repetirse
+    // sin cambiar de día se queda en el día abierto.
+    picked = id && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : null,
+    iso = !id
+      ? openDay.iso
+      : picked && !(editingRepeat && !repeat && picked === editingStart)
+        ? picked
+        : openDay.iso,
     [start, wasRepeat] = [editingStart, editingRepeat];
   // Se vacía ya (no al terminar de guardar) para no borrar lo que se empiece a escribir mientras tanto.
   resetForm();
@@ -475,6 +525,11 @@ form.addEventListener("submit", async (e) => {
     if (id) await store.updateEntry(id, iso, time, text, category, repeat);
     else await store.addEntry(iso, time, text, category, repeat);
     renderEntries();
+    $("entry-status").textContent = id ? "Nota guardada." : "Nota añadida.";
+    if (id && !store.entriesFor(openDay.iso).some((e) => e.id === id)) {
+      const [y, m, d] = iso.split("-").map(Number);
+      toast(`Nota movida al ${d} de ${months[m - 1].toLowerCase()} de ${y}.`);
+    }
   } catch {
     if (!textInput.value) {
       [editing, editingStart, editingRepeat] = [id, start, wasRepeat];
@@ -489,6 +544,7 @@ form.addEventListener("submit", async (e) => {
 });
 textInput.addEventListener("input", () => {
   $("entry-error").textContent = "";
+  textInput.removeAttribute("aria-invalid");
   updateCount();
 });
 // Ctrl/Cmd + Intro guarda desde el cuadro de texto.
@@ -504,14 +560,16 @@ $("entry-cancel").addEventListener("click", () => {
   renderEntries();
   textInput.focus();
 });
-// Clic fuera del contenido del modal: se cierra.
+// Clic fuera del modal (en el fondo) lo cierra; un clic en su margen interior no.
 dlg.addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) dlg.close();
+  if (e.target !== dlg) return;
+  const r = dlg.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
 });
 dlg.addEventListener("close", () => {
   const d = openDay?.d;
   openDay = null;
-  confirming = null;
+  toast("");
   resetForm();
   // El calendario se vuelve a pintar mientras el modal está abierto: se devuelve el foco al día.
   document.querySelector(`#dates [data-day="${d}"]`)?.focus();
@@ -628,6 +686,21 @@ window.addEventListener("keydown", (e) => {
     e.target.closest?.("input,select,textarea,[contenteditable]")
   )
     return;
+  // Con el foco en un día, las flechas recorren los días (y cambian de mes al pasar del borde).
+  const day = e.target.closest?.("#dates [data-day]");
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+  if (day && (step || e.key === "Home" || e.key === "End")) {
+    e.preventDefault();
+    const last = new Date(yr, mo + 1, 0).getDate();
+    let d = e.key === "Home" ? 1 : e.key === "End" ? last : Number(day.dataset.day) + step;
+    if (d < 1 || d > last) {
+      const prevLast = new Date(yr, mo, 0).getDate();
+      move(d < 1 ? -1 : 1);
+      d = d < 1 ? prevLast + d : d - last;
+    }
+    document.querySelector(`#dates [data-day="${d}"]`)?.focus();
+    return;
+  }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     move(e.key === "ArrowLeft" ? -1 : 1);
@@ -644,6 +717,45 @@ if (requestedDay) {
   const d = date(+requestedDay[1], +requestedDay[2] - 1, +requestedDay[3]);
   [yr, mo] = [d.getFullYear(), d.getMonth()];
 }
+
+// Imprimir el mes (o guardarlo en PDF desde el diálogo de impresión): imagen sin tinta,
+// calendario y, debajo, la lista de festivos y notas del mes.
+function fillPrintNotes() {
+  const box = $("print-notes"),
+    days = new Date(yr, mo + 1, 0).getDate(),
+    rows = [];
+  const hs = dayMap(holidays(yr, mo));
+  for (let d = 1; d <= days; d++) {
+    const items = [
+      ...(hs.get(d) ?? []).map((h) => `Festivo: ${h.name}`),
+      ...store.entriesFor(isoDay(d)).map((e) => `${e.done ? "✓ " : ""}${e.time ?? "Todo el día"} · ${e.text}`),
+    ];
+    if (!items.length) continue;
+    const li = document.createElement("li"),
+      b = document.createElement("strong"),
+      ul = document.createElement("ul");
+    b.textContent = `${weekdayNames[date(yr, mo, d).getDay()]} ${d}`;
+    ul.append(
+      ...items.map((t) => {
+        const i = document.createElement("li");
+        i.textContent = t;
+        return i;
+      }),
+    );
+    li.append(b, ul);
+    rows.push(li);
+  }
+  const h = document.createElement("h2"),
+    ol = document.createElement("ol");
+  h.textContent = `${months[mo]} ${yr}`;
+  ol.append(...rows);
+  box.replaceChildren(h, rows.length ? ol : Object.assign(document.createElement("p"), { textContent: "Sin notas este mes." }));
+}
+addEventListener("beforeprint", fillPrintNotes);
+$("print").addEventListener("click", () => {
+  fillPrintNotes();
+  print();
+});
 
 // La comunidad se cambia en ajustes (otra pestaña o al volver): se repintan los festivos.
 addEventListener("storage", (e) => {

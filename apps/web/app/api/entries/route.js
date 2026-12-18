@@ -1,48 +1,11 @@
 import { ready, sql } from "@/lib/neon";
-import { currentUser, error, json, parseStamp, sameOrigin } from "@/lib/session";
+import { parseEntry } from "@/lib/entries";
+import { currentUser, error, json, sameOrigin } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const MAX_TEXT = 500;
 const MAX_BATCH = 100;
 const MAX_ENTRIES = 5000; // notas vivas por usuario
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-// Deben coincidir con CATEGORIES en public/calendario/data.js.
-const CATEGORIES = ["personal", "trabajo", "familia", "salud", "ocio", "importante"];
-// Deben coincidir con REPEATS en public/calendario/agenda.js.
-const REPEATS = ["weekly", "monthly", "yearly"];
-
-/** "YYYY-MM-DD" de un día que existe, o null. */
-function parseDay(value) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const date = new Date(Date.UTC(y, mo - 1, d));
-  return y >= 1900 && y <= 2200 && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
-    ? m[0]
-    : null;
-}
-
-/** Comprueba y normaliza una nota recibida del dispositivo. */
-function parseEntry(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const id = String(raw.id ?? "").toLowerCase();
-  const day = parseDay(raw.day);
-  if (!UUID.test(id) || !day) return null;
-  const deleted = raw.deleted === true;
-  const time = !deleted && raw.time != null && raw.time !== "" ? String(raw.time) : null;
-  if (time !== null && !TIME.test(time)) return null;
-  const text = deleted
-    ? null
-    : typeof raw.text === "string"
-      ? raw.text.trim().slice(0, MAX_TEXT)
-      : "";
-  if (!deleted && !text) return null;
-  const category = !deleted && CATEGORIES.includes(raw.category) ? raw.category : null;
-  const repeat = !deleted && REPEATS.includes(raw.repeat) ? raw.repeat : null;
-  return { id, day, time, text, category, repeat, deleted, updatedAt: parseStamp(raw.updatedAt) };
-}
 
 const toEntry = (r) => ({
   id: r.id,
@@ -51,6 +14,7 @@ const toEntry = (r) => ({
   text: r.text,
   category: r.category,
   repeat: r.repeat,
+  done: !!r.done,
   deleted: r.deleted,
   updatedAt: Number(r.updated_at),
 });
@@ -67,7 +31,7 @@ export async function GET(request) {
   const now = Date.now();
   await ready();
   const rows = await sql`
-    SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, repeat, deleted, updated_at
+    SELECT id, to_char(day, 'YYYY-MM-DD') AS day, time, text, category, repeat, done, deleted, updated_at
     FROM tv_entries WHERE user_id = ${user.id} AND synced_at >= ${since}`;
   return json(
     { entries: rows.map(toEntry), cursor: now - CURSOR_OVERLAP },
@@ -75,7 +39,7 @@ export async function GET(request) {
   );
 }
 
-/** Sube cambios: { entries: [{ id, day, time, text, category, deleted, updatedAt }] }. Gana el más reciente. */
+/** Sube cambios: { entries: [{ id, day, time, text, category, repeat, done, deleted, updatedAt }] }. Gana el más reciente. */
 export async function POST(request) {
   if (!sameOrigin(request)) return error(403, "Origen no permitido");
   const user = await currentUser(request);
@@ -100,16 +64,16 @@ export async function POST(request) {
   if (rows.length) {
     const col = (k) => rows.map((e) => e[k]);
     await sql`
-      INSERT INTO tv_entries (user_id, id, day, time, text, category, repeat, deleted, updated_at, synced_at)
-      SELECT ${user.id}::uuid, u.id, u.day, u.time, u.text, u.category, u.repeat, u.deleted, u.updated_at,
+      INSERT INTO tv_entries (user_id, id, day, time, text, category, repeat, done, deleted, updated_at, synced_at)
+      SELECT ${user.id}::uuid, u.id, u.day, u.time, u.text, u.category, u.repeat, u.done, u.deleted, u.updated_at,
              ${Date.now()}
       FROM unnest(${col("id")}::uuid[], ${col("day")}::date[], ${col("time")}::text[], ${col("text")}::text[],
-                  ${col("category")}::text[], ${col("repeat")}::text[], ${col("deleted")}::boolean[],
-                  ${col("updatedAt")}::bigint[])
-        AS u(id, day, time, text, category, repeat, deleted, updated_at)
+                  ${col("category")}::text[], ${col("repeat")}::text[], ${col("done")}::boolean[],
+                  ${col("deleted")}::boolean[], ${col("updatedAt")}::bigint[])
+        AS u(id, day, time, text, category, repeat, done, deleted, updated_at)
       ON CONFLICT (user_id, id) DO UPDATE
         SET day = excluded.day, time = excluded.time, text = excluded.text, category = excluded.category,
-            repeat = excluded.repeat, deleted = excluded.deleted, updated_at = excluded.updated_at,
+            repeat = excluded.repeat, done = excluded.done, deleted = excluded.deleted, updated_at = excluded.updated_at,
             synced_at = excluded.synced_at
         WHERE excluded.updated_at > tv_entries.updated_at`;
   }

@@ -1,4 +1,4 @@
-import { addDays, parseIso, search, toICS, upcoming } from "./agenda-lib.js";
+import { addDays, parseICS, parseIso, search, toICS, upcoming } from "./agenda-lib.js";
 import { CATEGORIES, categoryOf, createStore, registerServiceWorker } from "./data.js";
 import { REGIONS, REGION_STORAGE_KEY, holidaysFor, savedRegion } from "./festivos.js";
 
@@ -42,17 +42,22 @@ function dayLabel(iso) {
   if (iso === addDays(today, 1)) return "Mañana";
   return (iso.slice(0, 4) === today.slice(0, 4) ? longDate : longDateYear).format(parseIso(iso));
 }
+/** Cuenta atrás: «quedan 6 días» (desde pasado mañana; hoy y mañana ya lo dice la fecha). */
+function countdown(iso) {
+  const n = Math.round((parseIso(iso) - parseIso(todayIso())) / 864e5);
+  return n >= 2 ? `quedan ${n} días` : "";
+}
 const repeatName = { weekly: "Cada semana", monthly: "Cada mes", yearly: "Cada año" };
 /** Enlace al calendario con ese día abierto. */
 const dayHref = (iso) => `/calendario?dia=${iso}`;
 
-function row({ when, allDay, text, meta, color, iso, holiday }) {
+function row({ when, allDay, text, meta, color, iso, holiday, done }) {
   const li = document.createElement("li"),
     a = document.createElement("a"),
     w = document.createElement("span"),
     t = document.createElement("span"),
     m = document.createElement("span");
-  li.className = "agenda-row" + (holiday ? " holiday-row" : "");
+  li.className = "agenda-row" + (holiday ? " holiday-row" : "") + (done ? " done" : "");
   if (color) li.style.setProperty("--cat", color);
   a.className = "agenda-row-btn";
   a.href = dayHref(iso);
@@ -75,13 +80,16 @@ const noteRow = (entry, iso, showDate) => {
     text: entry.text,
     meta: [
       showDate ? dayLabel(iso) : "",
+      showDate ? countdown(iso) : "",
       c.name,
       entry.repeat ? `↻ ${repeatName[entry.repeat]}` : "",
+      entry.done ? "✓ Hecha" : "",
     ]
       .filter(Boolean)
       .join(" · "),
     color: c.color,
     iso,
+    done: entry.done,
   });
 };
 
@@ -154,6 +162,13 @@ function render() {
         ol = document.createElement("ol");
       li.className = "agenda-day";
       h.textContent = dayLabel(iso);
+      const left = countdown(iso);
+      if (left) {
+        const s = document.createElement("span");
+        s.className = "agenda-countdown";
+        s.textContent = ` · ${left}`;
+        h.append(s);
+      }
       ol.className = "agenda-list";
       for (const hd of holidays)
         ol.append(
@@ -199,6 +214,35 @@ $("agenda-ics").addEventListener("click", () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   $("agenda-ics-note").textContent = `${notesLabel(notes.length)} en tinta-viva-agenda.ics.`;
+});
+$("agenda-import").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  const note = $("agenda-import-note");
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    note.textContent = "El archivo es demasiado grande (máximo 5 MB).";
+    return;
+  }
+  try {
+    const events = parseICS(await file.text());
+    if (!events.length) {
+      note.textContent = "No se encontraron eventos en ese archivo.";
+      return;
+    }
+    // No se duplica lo que ya está: mismo día, misma hora y mismo texto.
+    const key = (x) => `${x.day}|${x.time ?? ""}|${x.text.trim().toLowerCase()}`;
+    const have = new Set(store.allEntries().map(key));
+    const fresh = [];
+    for (const x of events) if (!have.has(key(x))) (have.add(key(x)), fresh.push(x));
+    const n = await store.addEntries(fresh);
+    const skipped = events.length - n;
+    note.textContent =
+      `${n === 1 ? "1 nota importada" : `${n} notas importadas`}.` +
+      (skipped ? ` ${skipped === 1 ? "1 ya estaba" : `${skipped} ya estaban`} en tu agenda.` : "");
+  } catch {
+    note.textContent = "No se pudo leer el archivo. ¿Es un .ics?";
+  }
 });
 // La comunidad se cambia en ajustes (otra pestaña o al volver con «atrás»).
 addEventListener("storage", (e) => {

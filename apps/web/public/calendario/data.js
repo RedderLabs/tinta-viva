@@ -49,15 +49,58 @@ export function illustration(m) {
 export const MAX_MESSAGE = 50;
 export const MAX_ENTRY = 500; // caracteres por nota de la agenda (igual que en /api/entries)
 
-/** Categorías de las notas de la agenda (los id deben coincidir con /api/entries). */
-export const CATEGORIES = [
+/** Colores para las categorías: todos se leen bien como texto sobre fondo claro (4,5:1 o más). */
+export const CATEGORY_COLORS = [
+  { color: "#2637bd", name: "Azul" },
+  { color: "#0b6e99", name: "Azul mar" },
+  { color: "#0f7b6c", name: "Verde azulado" },
+  { color: "#2b7a0b", name: "Verde" },
+  { color: "#965a00", name: "Ocre" },
+  { color: "#7c4a1e", name: "Marrón" },
+  { color: "#c2255c", name: "Frambuesa" },
+  { color: "#b42318", name: "Rojo" },
+  { color: "#7048e8", name: "Violeta" },
+  { color: "#4b5563", name: "Gris" },
+];
+/** Categorías por defecto (los id deben coincidir con /api/entries). */
+export const DEFAULT_CATEGORIES = [
   { id: "personal", name: "Personal", color: "#2637bd" },
   { id: "trabajo", name: "Trabajo", color: "#0f7b6c" },
-  { id: "familia", name: "Familia", color: "#c27c0e" },
+  { id: "familia", name: "Familia", color: "#965a00" },
   { id: "salud", name: "Salud", color: "#c2255c" },
   { id: "ocio", name: "Ocio", color: "#7048e8" },
   { id: "importante", name: "Importante", color: "#b42318" },
 ];
+export const CATEGORY_STORAGE_KEY = "tinta-viva-categorias";
+export const MAX_CATEGORY_NAME = 20;
+/** Nombre y color que se han cambiado en este dispositivo: { id: { name, color } }. */
+function savedCategories() {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(CATEGORY_STORAGE_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+/** Categorías con los cambios de este dispositivo (solo nombres y colores válidos). */
+export const CATEGORIES = DEFAULT_CATEGORIES.map((c) => {
+  const saved = savedCategories()[c.id] ?? {};
+  const name = typeof saved.name === "string" ? saved.name.trim().slice(0, MAX_CATEGORY_NAME) : "";
+  const color = CATEGORY_COLORS.some((x) => x.color === saved.color) ? saved.color : c.color;
+  return { id: c.id, name: name || c.name, color };
+});
+/** Guarda el nombre y el color de las categorías en este dispositivo. */
+export function saveCategories(list) {
+  const out = {};
+  for (const c of list) {
+    const def = DEFAULT_CATEGORIES.find((d) => d.id === c.id);
+    if (!def) continue;
+    const name = String(c.name ?? "").trim().slice(0, MAX_CATEGORY_NAME);
+    out[c.id] = { name: name || def.name, color: c.color };
+  }
+  try {
+    localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(out));
+  } catch {}
+}
 /** Categoría por id; las notas sin categoría (o de una que ya no existe) son «Personal». */
 export const categoryOf = (id) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
 export const monthName = (m) => months[m].toLowerCase();
@@ -278,9 +321,26 @@ export function parseBackup(data) {
     const updatedAt = stampOf(e?.updatedAt);
     if (!UUID.test(id) || !validDay(e.day) || !text || !updatedAt) continue;
     const repeat = repeatOf(e.repeat)?.id ?? null;
-    entries.push({ id, day: e.day, time, text, category: categoryOf(e.category).id, repeat, updatedAt });
+    const done = e.done === true;
+    entries.push({ id, day: e.day, time, text, category: categoryOf(e.category).id, repeat, done, updatedAt });
   }
   return { months, entries };
+}
+
+/** Qué notas bajadas del servidor se guardan aquí. Gana la más reciente; si una nota se cambió
+ *  aquí y aún no se ha subido, no se pisa (`skipped`: se vuelve a mirar en la próxima sincronización).
+ *  `local`: [{ id, updated_at, dirty }] de este dispositivo. */
+export function mergeRemote(remote, local) {
+  const known = new Map(local.map((e) => [e.id, e]));
+  const apply = [];
+  let skipped = false;
+  for (const e of remote) {
+    const l = known.get(e.id);
+    if (e.updatedAt <= (l?.updated_at ?? 0)) continue;
+    if (l?.dirty) skipped = true;
+    else apply.push(e);
+  }
+  return { apply, skipped };
 }
 
 export function createStore() {
@@ -295,7 +355,7 @@ export function createStore() {
     pendingEntries: false, // notas de la agenda sin subir
     syncing: false,
     months: Array.from({ length: 12 }, empty),
-    entries: new Map(), // "YYYY-MM-DD" → [{ id, day, time, text, category, repeat, updatedAt }] (sin repetir)
+    entries: new Map(), // "YYYY-MM-DD" → [{ id, day, time, text, category, repeat, done, updatedAt }] (sin repetir)
     recurring: [], // notas que se repiten (cada semana, mes o año)
   };
   const urls = new Map(); // mes → { url, stamp }
@@ -324,6 +384,7 @@ export function createStore() {
         text: e.text,
         category: categoryOf(e.category).id,
         repeat: repeatOf(e.repeat)?.id ?? null,
+        done: !!e.done,
         updatedAt: e.updated_at,
       };
       if (entry.repeat) state.recurring.push(entry);
@@ -494,6 +555,7 @@ export function createStore() {
           text: e.text,
           category: e.category,
           repeat: e.repeat ?? null,
+          done: !!e.done,
           deleted: !!e.deleted,
           updatedAt: e.updated_at,
         })),
@@ -505,17 +567,15 @@ export function createStore() {
     const since = Number(await local("getMeta", "entriesCursor")) || 0;
     const remote = await api("GET", `/entries${since ? `?since=${since}` : ""}`);
     if (!remote) return;
-    const known = new Map((await local("entryStamps")).map((e) => [e.id, e]));
-    let skipped = false;
-    for (const e of remote.entries) {
-      const l = known.get(e.id);
-      if (e.updatedAt <= (l?.updated_at ?? 0)) continue;
-      if (l?.dirty)
-        skipped = true; // cambiada aquí mientras tanto: se vuelve a mirar la próxima vez
-      else await local("putEntry", e, 0);
-    }
+    const { apply, skipped } = mergeRemote(remote.entries, await local("entryStamps"));
+    for (const e of apply) await local("putEntry", e, 0);
     if (remote.cursor && !skipped) await local("setMeta", "entriesCursor", String(remote.cursor));
   }
+
+  /** Nota guardada por id (también las que se repiten). */
+  const findEntry = (id) =>
+    state.recurring.find((e) => e.id === id) ??
+    [...state.entries.values()].flat().find((e) => e.id === id);
 
   async function saveEntry(entry) {
     await local("putEntry", { ...entry, updatedAt: Date.now() }, 1);
@@ -626,6 +686,7 @@ export function createStore() {
       text: e.text,
       category: e.category,
       repeat: e.repeat ?? null,
+      done: !!e.done,
       updatedAt: e.updated_at,
     }));
     return { app: "tinta-viva", version: 1, exportedAt: new Date().toISOString(), months, entries };
@@ -708,6 +769,7 @@ export function createStore() {
         category: categoryOf(category).id,
         repeat: repeatOf(repeat)?.id ?? null,
       }),
+    /** Cambia una nota (también de día: así se mueve). Conserva si estaba hecha. */
     updateEntry: (id, day, time, text, category, repeat = null) =>
       saveEntry({
         id,
@@ -716,8 +778,41 @@ export function createStore() {
         text: text.trim().slice(0, MAX_ENTRY),
         category: categoryOf(category).id,
         repeat: repeatOf(repeat)?.id ?? null,
+        done: !!findEntry(id)?.done,
       }),
+    /** Marca o desmarca una nota como hecha. */
+    setDone: (id, done) => {
+      const e = findEntry(id);
+      return e ? saveEntry({ ...e, done: !!done }) : Promise.resolve();
+    },
     removeEntry: (id, day) => saveEntry({ id, day, time: null, text: null, deleted: true }),
+    /** Deshace un borrado: vuelve a guardar la nota tal como era (más reciente que el borrado). */
+    restoreEntry: (entry) => saveEntry({ ...entry, deleted: false }),
+    /** Añade varias notas de una vez (importar un .ics). Devuelve cuántas. */
+    addEntries: async (list) => {
+      let n = 0;
+      for (const e of list) {
+        const text = String(e.text ?? "").trim().slice(0, MAX_ENTRY);
+        if (!text || !validDay(e.day)) continue;
+        await local(
+          "putEntry",
+          {
+            id: crypto.randomUUID(),
+            day: e.day,
+            time: e.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time) ? e.time : null,
+            text,
+            category: categoryOf(e.category).id,
+            repeat: repeatOf(e.repeat)?.id ?? null,
+            done: false,
+            updatedAt: Date.now(),
+          },
+          1,
+        );
+        n++;
+      }
+      if (n) (await refresh(), sync());
+      return n;
+    },
   };
 }
 

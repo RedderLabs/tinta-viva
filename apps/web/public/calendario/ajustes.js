@@ -1,12 +1,17 @@
 import {
+  CATEGORIES as CATS,
+  CATEGORY_COLORS,
   createStore,
+  DEFAULT_CATEGORIES,
   errorText,
   illustration,
+  MAX_CATEGORY_NAME,
   MAX_MESSAGE,
   monthName,
   months,
   registerServiceWorker,
   sample,
+  saveCategories,
   syncText,
 } from "./data.js";
 import { REGIONS, saveRegion, savedRegion } from "./festivos.js";
@@ -187,4 +192,63 @@ regionSelect.addEventListener("change", () => {
   $("region-status").textContent = name
     ? `Listo: el calendario marca los festivos de toda España y de ${name}.`
     : "Listo: el calendario marca los festivos de todas las comunidades.";
+});
+
+// ---- Categorías: nombre y color en este dispositivo ----
+function renderCategories(list) {
+  const box = document.getElementById("cats-list");
+  box.replaceChildren(
+    ...list.map((c, i) => {
+      const row = document.createElement("div"),
+        dot = document.createElement("span"),
+        name = document.createElement("input"),
+        color = document.createElement("select"),
+        ln = document.createElement("label"),
+        lc = document.createElement("label");
+      row.className = "cat-row";
+      row.dataset.id = c.id;
+      dot.className = "cat-dot";
+      dot.style.background = c.color;
+      dot.setAttribute("aria-hidden", "true");
+      name.className = "msg";
+      name.id = `cat-name-${i}`;
+      name.value = c.name;
+      name.maxLength = MAX_CATEGORY_NAME;
+      name.autocomplete = "off";
+      ln.className = "sr";
+      ln.htmlFor = name.id;
+      ln.textContent = `Nombre de la categoría ${i + 1}`;
+      color.className = "msg cat-color";
+      color.id = `cat-color-${i}`;
+      lc.className = "sr";
+      lc.htmlFor = color.id;
+      lc.textContent = `Color de la categoría ${i + 1}`;
+      for (const x of CATEGORY_COLORS) {
+        const o = document.createElement("option");
+        o.value = x.color;
+        o.textContent = x.name;
+        color.append(o);
+      }
+      color.value = c.color;
+      color.addEventListener("change", () => (dot.style.background = color.value));
+      row.append(dot, ln, name, lc, color);
+      return row;
+    }),
+  );
+}
+renderCategories(CATS);
+document.getElementById("cats-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const list = [...document.querySelectorAll("#cats-list .cat-row")].map((row) => ({
+    id: row.dataset.id,
+    name: row.querySelector("input").value,
+    color: row.querySelector("select").value,
+  }));
+  saveCategories(list);
+  document.getElementById("cats-status").textContent = "Guardadas. Se ven así en el calendario y en la agenda.";
+});
+document.getElementById("cats-reset").addEventListener("click", () => {
+  saveCategories(DEFAULT_CATEGORIES);
+  renderCategories(DEFAULT_CATEGORIES);
+  document.getElementById("cats-status").textContent = "Vuelven a ser las de siempre.";
 });

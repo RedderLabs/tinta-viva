@@ -147,3 +147,49 @@ test("texto del ámbito", () => {
     "Todas las comunidades salvo Cataluña y Comunitat Valenciana",
   );
 });
+
+test("parseICS lee eventos de Google/Apple, con y sin hora, y las repeticiones sencillas", async () => {
+  const { parseICS, toICS } = await import("../public/calendario/agenda-lib.js");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "DTSTART;VALUE=DATE:20270115",
+    "SUMMARY:Cumpleaños de Ana\\, con tarta",
+    "RRULE:FREQ=YEARLY",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART;TZID=Europe/Madrid:20270120T093000",
+    "SUMMARY:Reunión muy larga que se parte en",
+    "  dos líneas",
+    "RRULE:FREQ=WEEKLY;INTERVAL=2",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART:20270201T080000Z",
+    "SUMMARY:En UTC",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART:20270202",
+    "SUMMARY:Cancelado",
+    "STATUS:CANCELLED",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART:20270203",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  // Hora de aquí = UTC + 1 (Madrid en invierno), sin depender de la zona del equipo de pruebas.
+  const plusOne = (ms) => {
+    const d = new Date(ms + 3600e3);
+    return { getFullYear: () => d.getUTCFullYear(), getMonth: () => d.getUTCMonth(), getDate: () => d.getUTCDate(), getHours: () => d.getUTCHours(), getMinutes: () => d.getUTCMinutes() };
+  };
+  assert.deepEqual(parseICS(ics, plusOne), [
+    { day: "2027-01-15", time: null, text: "Cumpleaños de Ana, con tarta", repeat: "yearly" },
+    { day: "2027-01-20", time: "09:30", text: "Reunión muy larga que se parte en dos líneas", repeat: null },
+    { day: "2027-02-01", time: "09:00", text: "En UTC", repeat: null },
+  ]);
+  // Lo que exporta Tinta Viva se vuelve a importar igual.
+  const back = parseICS(
+    toICS([{ id: "a", day: "2027-03-01", time: "18:15", text: "Clase; de yoga", category: "salud", repeat: "weekly", updatedAt: 1 }]),
+  );
+  assert.deepEqual(back, [{ day: "2027-03-01", time: "18:15", text: "Clase; de yoga", repeat: "weekly" }]);
+});

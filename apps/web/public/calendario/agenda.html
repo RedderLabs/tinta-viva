@@ -34,10 +34,13 @@
 <p class="hint">Toca una nota o un festivo para abrir ese día en el calendario. Para añadir notas, toca un día del calendario.</p>
 </section>
 <div class="agenda-side">
-<section class="panel" aria-labelledby="ics-title"><span class="eyebrow">02 / Exportar</span><h2 id="ics-title">Llévatela a tu calendario</h2>
+<section class="panel" aria-labelledby="ics-title"><span class="eyebrow">02 / Exportar e importar</span><h2 id="ics-title">Con tu otro calendario</h2>
 <p>Descarga tus notas en un archivo <strong>.ics</strong> e impórtalo en Google Calendar (Configuración → Importar y exportar) o ábrelo en Calendario de Apple. Las que se repiten se exportan como eventos repetidos.</p>
 <div class="code-row"><button type="button" class="ctl primary-dark" id="agenda-ics" disabled>Descargar .ics</button></div>
 <p class="status" id="agenda-ics-note" role="status"></p>
+<p class="agenda-import-text">¿Tienes eventos en Google o en Apple? Exporta su archivo <strong>.ics</strong> y tráelo aquí. Se añaden como notas «Personal»; los que ya tengas el mismo día no se repiten.</p>
+<div class="code-row"><label class="ctl file-label">Importar .ics<input type="file" id="agenda-import" accept=".ics,text/calendar"></label></div>
+<p class="status" id="agenda-import-note" role="status"></p>
 </section>
 <section class="panel" aria-labelledby="holidays-title"><span class="eyebrow">03 / Festivos</span><h2 id="holidays-title">Festivos de tu comunidad</h2>
 <p id="region-note"></p>
