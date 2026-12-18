@@ -21,7 +21,7 @@ export const metadata = {
   alternates: { canonical: "/" },
   title: "Tinta Viva — Calendario de bolsillo",
   description:
-    "Un calendario de bolsillo con tinta hidrocrómica simulada: una gota de agua descubre la ilustración del mes.",
+    "Un calendario de bolsillo con tinta hidrocrómica simulada y agenda: notas que se repiten, festivos de tu comunidad, exportar a Google Calendar y sincronización sin cuenta.",
   icons: { icon: "/favicon.svg" },
   openGraph: {
     title: "Tinta Viva — Calendario de bolsillo",

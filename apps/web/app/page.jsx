@@ -16,6 +16,18 @@ const STEPS = [
   ],
 ];
 
+// Lo que hace el calendario completo (/calendario), en una línea cada cosa.
+const FEATURES = [
+  ["Notas en cada día", "Con hora, categoría y color. Márcalas como hechas o muévelas a otro día."],
+  ["Notas que se repiten", "Cumpleaños cada año, clases cada semana, recibos cada mes."],
+  ["Agenda y buscador", "Lo que viene en los próximos 30 días, con cuenta atrás, y todas tus notas a mano."],
+  ["Festivos de tu comunidad", "Calendario laboral oficial del BOE. Elige tu comunidad y ve solo los tuyos."],
+  ["Google Calendar y Apple", "Exporta tu agenda en .ics o importa tus eventos sin duplicarlos."],
+  ["En todos tus dispositivos", "Se sincroniza con un código, sin cuenta ni contraseña, y funciona sin conexión."],
+  ["Imprime el mes", "La imagen, el calendario y la lista de notas en papel o en PDF."],
+  ["A tu manera", "Modo oscuro, texto más grande, más contraste y menos movimiento."],
+];
+
 // /calendario es un HTML estático (rewrite en next.config.mjs): enlace normal, no <Link>.
 const CALENDARIO = "/calendario";
 
@@ -60,6 +72,22 @@ export default function Home() {
           </div>
           <InkDemo />
         </div>
+
+        <section className="features" aria-labelledby="features-title">
+          <p className="kicker">Además, una agenda</p>
+          <h2 id="features-title">Todo lo que cabe en tu calendario</h2>
+          <ul className="feature-list">
+            {FEATURES.map(([title, text]) => (
+              <li key={title}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+          <a className="features-cta" href={CALENDARIO}>
+            Probarlo ahora <span aria-hidden="true">→</span>
+          </a>
+        </section>
       </main>
 
       <footer className="site-footer">
