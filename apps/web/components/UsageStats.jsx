@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 // Contador público de la landing (mismos umbrales y redondeo que public/calendario/stats.js).
 // Hasta que las cifras merecen enseñarse no se pinta nada.
-const MIN_USERS = 500;
+const MIN_USERS = 100;
 const MIN_INSTALLS = 100;
 
 /** 1.240 → «1.000», 8.700 → «8.500», 640 → «600». */

@@ -1,7 +1,7 @@
 // Contador público de la cabecera: personas que usan el calendario y que lo han instalado.
 // Cada navegador se cuenta una sola vez (se recuerda aquí, sin enviar ningún identificador).
 // No se muestra hasta que las cifras son dignas de enseñar.
-const MIN_USERS = 500;
+const MIN_USERS = 100;
 const MIN_INSTALLS = 100;
 // Vista previa solo en desarrollo: http://localhost:3000/calendario?demo-contador
 const DEMO =
