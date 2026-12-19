@@ -7,7 +7,8 @@
     "dev": "node scripts/prepare-calendario.mjs && next dev",
     "build": "node scripts/prepare-calendario.mjs && next build",
     "start": "next start",
-    "test": "node --import ./test/resolve.mjs --test test/"
+    "test": "node --import ./test/resolve.mjs --test test/",
+    "test:e2e": "node scripts/prepare-calendario.mjs && node --test --test-timeout=90000 e2e/*.test.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.1",
@@ -20,5 +21,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }

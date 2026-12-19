@@ -8,7 +8,8 @@
     "build": "pnpm --filter @tinta-viva/web build",
     "start": "pnpm --filter @tinta-viva/web start",
     "format": "prettier --write \"apps/web/{app,components}/**/*.{js,jsx,css}\" \"packages/**/*.{css,js}\"",
-    "test": "pnpm --filter @tinta-viva/web test"
+    "test": "pnpm --filter @tinta-viva/web test",
+    "test:e2e": "pnpm --filter @tinta-viva/web test:e2e"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

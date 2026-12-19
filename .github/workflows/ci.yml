@@ -23,4 +23,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # Actualización del calendario en un navegador real (apps/web/e2e).
+      - run: pnpm --filter @tinta-viva/web exec playwright-core install --with-deps chromium-headless-shell
+      - run: pnpm test:e2e
       - run: pnpm build

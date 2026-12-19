@@ -24,6 +24,7 @@ pnpm dev      # http://localhost:3000  → landing;  /calendario → calendario 
 pnpm build    # build de producción
 pnpm start    # sirve la build en http://localhost:3000
 pnpm test     # pruebas unitarias
+pnpm test:e2e # actualización del calendario en Chromium (la primera vez: pnpm --filter @tinta-viva/web exec playwright-core install chromium-headless-shell)
 ```
 
 `/calendario` se resuelve con un rewrite en `apps/web/next.config.mjs` hacia
