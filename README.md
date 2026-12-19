@@ -53,7 +53,8 @@ no `public/calendario-sw.js` (es generado y no está en git).
 - **Variables (ejecución):** `DATABASE_URL` (Neon). Opcionales: `SITE_URL` (URL canónica, sitemap),
   `RATE_LIMIT_SECRET` (clave del HMAC del límite de intentos; si falta se usa `DATABASE_URL`),
   `SOURCE_COMMIT` (aparece en `/api/health`). El build no necesita ninguna.
-- **Health check:** `GET /api/health` → 200 si responde la base de datos, 503 si no.
+- **Health check (Coolify):** `GET /api/live` en `127.0.0.1:3000` → 200 si el servidor está en marcha.
+- **Vigilancia:** `GET /api/health` → 200 si también responde la base de datos, 503 si no.
 - **CI:** `.github/workflows/ci.yml` instala, pasa las pruebas y compila en cada push.
 - **Volver atrás:** `git revert` del commit y push (o, en Coolify, volver a desplegar un commit
   anterior). Los cambios de esquema de `lib/neon.js` solo añaden tablas y columnas, así que una

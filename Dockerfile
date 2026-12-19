@@ -1,6 +1,6 @@
 # Tinta Viva: landing + calendario (Next.js) en un monorepo pnpm.
 # Coolify: build pack "Dockerfile", puerto 3000, variable DATABASE_URL (Neon) solo en ejecución.
-# Health check recomendado en Coolify: GET /api/health (200 si la base de datos responde).
+# Health check en Coolify: GET /api/live en 127.0.0.1 (200 si el servidor está en marcha).
 FROM node:24-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
