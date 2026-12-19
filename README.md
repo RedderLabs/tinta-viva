@@ -47,6 +47,9 @@ no `public/calendario-sw.js` (es generado y no está en git).
 - **Coolify**, build pack «Dockerfile» (raíz del repo), puerto 3000. La imagen usa la salida
   `standalone` de Next (`NEXT_OUTPUT=standalone`).
 - **Dominio:** https://calendario.redderlabs.com, detrás de Cloudflare.
+- **Publicación automática:** cada push a `main` avisa a Coolify con un webhook del repositorio
+  (GitHub → Settings → Webhooks). Llega por un Cloudflare Tunnel que solo deja pasar la ruta del
+  webhook, no el panel. El secreto es el de Coolify → `tinta-viva` → Webhooks → GitHub.
 - **Variables (ejecución):** `DATABASE_URL` (Neon). Opcionales: `SITE_URL` (URL canónica, sitemap),
   `RATE_LIMIT_SECRET` (clave del HMAC del límite de intentos; si falta se usa `DATABASE_URL`),
   `SOURCE_COMMIT` (aparece en `/api/health`). El build no necesita ninguna.
